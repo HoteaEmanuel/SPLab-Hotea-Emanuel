@@ -2,6 +2,7 @@ package com.example.spacemission.model;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import com.example.spacemission.visitor.MissionVisitor;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -59,6 +60,11 @@ public class Maneuver implements MissionComponent {
 
     void setPhase(Phase phase) {
         this.phase = phase;
+    }
+
+    @Override
+    public void accept(MissionVisitor visitor) {
+        visitor.visit(this);
     }
 
     @Override
