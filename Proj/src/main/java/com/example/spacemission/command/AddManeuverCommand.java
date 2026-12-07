@@ -21,6 +21,7 @@ public class AddManeuverCommand implements Command {
     @Override
     public void execute() {
         Phase phase = context.store().phase(phaseId);
+        phase.checkEditable();
         Maneuver maneuver = context.factory().createManeuver(name);
         phase.addManeuver(maneuver);
         context.store().flush();
@@ -33,6 +34,7 @@ public class AddManeuverCommand implements Command {
             throw new IllegalStateException("Nothing to undo: the maneuver was not added");
         }
         Maneuver maneuver = context.store().maneuver(maneuverId);
+        maneuver.getPhase().checkEditable();
         maneuver.getPhase().removeManeuver(maneuver);
         maneuverId = null;
     }

@@ -2,6 +2,8 @@ package com.example.spacemission.model;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import com.example.spacemission.state.IllegalPhaseTransitionException;
+import com.example.spacemission.state.PhaseStates;
 import com.example.spacemission.visitor.MissionVisitor;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -72,6 +74,26 @@ public class Phase implements MissionComponent {
 
     public PhaseStatus getStatus() {
         return status;
+    }
+
+    public void start() {
+        status = PhaseStates.of(status).start().status();
+    }
+
+    public void complete() {
+        status = PhaseStates.of(status).complete().status();
+    }
+
+
+
+    public void reset() {
+        status = PhaseStates.of(status).reset().status();
+    }
+
+    public void checkEditable() {
+        if (!PhaseStates.of(status).canEdit()) {
+            throw new IllegalPhaseTransitionException(status, "edit");
+        }
     }
 
     public Location getFromLocation() {

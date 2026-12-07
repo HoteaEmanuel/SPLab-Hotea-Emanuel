@@ -27,6 +27,7 @@ public class AddItemCommand implements Command {
     @Override
     public void execute() {
         Maneuver maneuver = context.store().maneuver(maneuverId);
+        maneuver.getPhase().checkEditable();
         Mission mission = maneuver.getPhase().getMission();
         ManeuverItem item = context.factory().createItem(type, params);
         context.validation().handle(ValidationRequest.addItem(mission, item));
@@ -42,6 +43,7 @@ public class AddItemCommand implements Command {
             throw new IllegalStateException("Nothing to undo: the item was not added");
         }
         ManeuverItem item = context.store().item(itemId);
+        item.getManeuver().getPhase().checkEditable();
         item.getManeuver().removeItem(item);
         itemId = null;
     }
