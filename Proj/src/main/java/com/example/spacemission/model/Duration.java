@@ -18,6 +18,11 @@ public class Duration extends ManeuverItem {
         this.hours = hours;
     }
 
+    @Override
+    public String getName() {
+        return "Duration " + hours + " h";
+    }
+
     public double getHours() {
         return hours;
     }

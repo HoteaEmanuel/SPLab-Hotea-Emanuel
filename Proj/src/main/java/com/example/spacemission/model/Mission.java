@@ -16,7 +16,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "mission")
-public class Mission {
+public class Mission implements MissionComponent {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,10 +44,12 @@ public class Mission {
         this.deltaVBudgetMps = deltaVBudgetMps;
     }
 
+    @Override
     public Long getId() {
         return id;
     }
 
+    @Override
     public String getName() {
         return name;
     }
@@ -58,6 +60,11 @@ public class Mission {
 
     public double getDeltaVBudgetMps() {
         return deltaVBudgetMps;
+    }
+
+    @Override
+    public List<Phase> getChildren() {
+        return getPhases();
     }
 
     public List<Phase> getPhases() {

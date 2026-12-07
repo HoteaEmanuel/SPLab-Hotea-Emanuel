@@ -25,6 +25,11 @@ public class Diagram extends ManeuverItem {
         this.caption = caption;
     }
 
+    @Override
+    public String getName() {
+        return "Diagram " + kind;
+    }
+
     public DiagramKind getKind() {
         return kind;
     }

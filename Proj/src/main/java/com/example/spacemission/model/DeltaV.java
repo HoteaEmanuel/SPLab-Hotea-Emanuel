@@ -18,6 +18,11 @@ public class DeltaV extends ManeuverItem {
         this.mps = mps;
     }
 
+    @Override
+    public String getName() {
+        return "Delta-v " + mps + " m/s";
+    }
+
     public double getMps() {
         return mps;
     }

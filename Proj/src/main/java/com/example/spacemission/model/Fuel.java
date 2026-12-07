@@ -18,6 +18,11 @@ public class Fuel extends ManeuverItem {
         this.kg = kg;
     }
 
+    @Override
+    public String getName() {
+        return "Fuel " + kg + " kg";
+    }
+
     public double getKg() {
         return kg;
     }

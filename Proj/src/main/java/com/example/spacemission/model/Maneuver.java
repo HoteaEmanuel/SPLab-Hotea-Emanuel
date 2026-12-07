@@ -19,7 +19,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "maneuver")
-public class Maneuver {
+public class Maneuver implements MissionComponent {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,10 +43,12 @@ public class Maneuver {
         this.name = name;
     }
 
+    @Override
     public Long getId() {
         return id;
     }
 
+    @Override
     public String getName() {
         return name;
     }
@@ -57,6 +59,11 @@ public class Maneuver {
 
     void setPhase(Phase phase) {
         this.phase = phase;
+    }
+
+    @Override
+    public List<ManeuverItem> getChildren() {
+        return getItems();
     }
 
     public List<ManeuverItem> getItems() {

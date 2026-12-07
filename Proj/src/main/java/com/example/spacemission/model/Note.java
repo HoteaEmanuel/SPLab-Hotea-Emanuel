@@ -18,6 +18,11 @@ public class Note extends ManeuverItem {
         this.text = text;
     }
 
+    @Override
+    public String getName() {
+        return text;
+    }
+
     public String getText() {
         return text;
     }
