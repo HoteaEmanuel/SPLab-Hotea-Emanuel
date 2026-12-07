@@ -1,0 +1,24 @@
+package com.example.spacemission.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "delta_v")
+public class DeltaV extends ManeuverItem {
+
+    @Column(name = "mps", nullable = false)
+    private double mps;
+
+    protected DeltaV() {
+    }
+
+    public DeltaV(double mps) {
+        this.mps = mps;
+    }
+
+    public double getMps() {
+        return mps;
+    }
+}

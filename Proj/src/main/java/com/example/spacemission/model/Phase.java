@@ -1,0 +1,103 @@
+package com.example.spacemission.model;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+@Entity
+@Table(name = "phase")
+public class Phase {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private PhaseStatus status = PhaseStatus.PLANNED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "from_location", nullable = false)
+    private Location fromLocation;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "to_location", nullable = false)
+    private Location toLocation;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "mission_id", nullable = false)
+    private Mission mission;
+
+    @OneToMany(mappedBy = "phase", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
+    private List<Maneuver> maneuvers = new ArrayList<>();
+
+    protected Phase() {
+    }
+
+    public Phase(String name, Location fromLocation, Location toLocation) {
+        this.name = name;
+        this.fromLocation = fromLocation;
+        this.toLocation = toLocation;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public PhaseStatus getStatus() {
+        return status;
+    }
+
+    public Location getFromLocation() {
+        return fromLocation;
+    }
+
+    public Location getToLocation() {
+        return toLocation;
+    }
+
+    public Mission getMission() {
+        return mission;
+    }
+
+    void setMission(Mission mission) {
+        this.mission = mission;
+    }
+
+    public List<Maneuver> getManeuvers() {
+        return Collections.unmodifiableList(maneuvers);
+    }
+
+    public void addManeuver(Maneuver maneuver) {
+        maneuver.setPhase(this);
+        maneuvers.add(maneuver);
+    }
+
+    public void removeManeuver(Maneuver maneuver) {
+        maneuvers.remove(maneuver);
+        maneuver.setPhase(null);
+    }
+}
