@@ -1,6 +1,8 @@
 package com.example.spacemission.exception;
 
 import com.example.spacemission.command.NodeNotFoundException;
+import com.example.spacemission.model.PhaseStatus;
+import com.example.spacemission.state.IllegalPhaseTransitionException;
 import com.example.spacemission.validation.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,11 @@ class ApiExceptionHandlerTest {
         @GetMapping("/invalid")
         void invalid() {
             throw new ValidationException("BudgetHandler", "Fuel budget exceeded");
+        }
+
+        @GetMapping("/locked")
+        void locked() {
+            throw new IllegalPhaseTransitionException(PhaseStatus.ACTIVE, "edit");
         }
 
         @GetMapping("/bad")
@@ -59,6 +66,15 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.message").value("Fuel budget exceeded"))
                 .andExpect(jsonPath("$.rule").value("BudgetHandler"));
+    }
+
+    @Test
+    void illegalPhaseTransitionBecomesConflict() throws Exception {
+        mvc.perform(get("/locked"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Cannot edit a phase that is ACTIVE"))
+                .andExpect(jsonPath("$.rule").doesNotExist());
     }
 
     @Test

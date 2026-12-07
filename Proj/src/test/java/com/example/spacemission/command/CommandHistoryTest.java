@@ -10,6 +10,7 @@ import com.example.spacemission.repository.ManeuverRepository;
 import com.example.spacemission.repository.MissionRepository;
 import com.example.spacemission.repository.PhaseRepository;
 import com.example.spacemission.repository.RepositoryNodeStore;
+import com.example.spacemission.state.IllegalPhaseTransitionException;
 import com.example.spacemission.validation.ValidationConfig;
 import com.example.spacemission.validation.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -206,6 +207,80 @@ class CommandHistoryTest {
         history.undo();
         assertThat(history.redoDescriptions())
                 .containsExactly("Add Fuel 300.0 kg to maneuver " + ascent.getId());
+    }
+
+    @Test
+    void aManeuverCannotBeAddedToARunningOrFinishedPhase() {
+        history.run(addPhase("Launch", Location.EARTH, Location.LEO));
+        Phase launch = onlyPhase();
+        launch.start();
+
+        assertThatThrownBy(() -> history.run(new AddManeuverCommand(context, launch.getId(), "Ascent")))
+                .isInstanceOf(IllegalPhaseTransitionException.class)
+                .hasMessage("Cannot edit a phase that is ACTIVE");
+
+        launch.complete();
+        assertThatThrownBy(() -> history.run(new AddManeuverCommand(context, launch.getId(), "Ascent")))
+                .isInstanceOf(IllegalPhaseTransitionException.class)
+                .hasMessage("Cannot edit a phase that is COMPLETED");
+        assertThat(launch.getManeuvers()).isEmpty();
+        assertThat(maneuvers.count()).isZero();
+        assertThat(history.undoDescriptions()).hasSize(1);
+    }
+
+    @Test
+    void anItemCannotBeAddedToAManeuverOfARunningPhase() {
+        history.run(addPhase("Launch", Location.EARTH, Location.LEO));
+        Phase launch = onlyPhase();
+        history.run(new AddManeuverCommand(context, launch.getId(), "Ascent"));
+        Maneuver ascent = launch.getManeuvers().get(0);
+        launch.start();
+
+        assertThatThrownBy(() -> history.run(new AddItemCommand(context, ascent.getId(), "fuel", Map.of("kg", 300))))
+                .isInstanceOf(IllegalPhaseTransitionException.class);
+
+        assertThat(ascent.getItems()).isEmpty();
+        assertThat(items.count()).isZero();
+        assertThat(history.undoDescriptions()).hasSize(2);
+    }
+
+    @Test
+    void undoIsRefusedWhileThePhaseRunsAndWorksAgainAfterAReset() {
+        history.run(addPhase("Launch", Location.EARTH, Location.LEO));
+        Phase launch = onlyPhase();
+        history.run(new AddManeuverCommand(context, launch.getId(), "Ascent"));
+        launch.start();
+
+        assertThatThrownBy(history::undo).isInstanceOf(IllegalPhaseTransitionException.class);
+        assertThat(launch.getManeuvers()).hasSize(1);
+        assertThat(history.undoDescriptions()).hasSize(2);
+        assertThat(history.canRedo()).isFalse();
+
+        launch.reset();
+        history.undo();
+
+        assertThat(launch.getManeuvers()).isEmpty();
+        assertThat(history.undoDescriptions()).hasSize(1);
+        assertThat(history.canRedo()).isTrue();
+    }
+
+    @Test
+    void anItemUndoIsRefusedWhileThePhaseRunsAndRedoIsRefusedToo() {
+        history.run(addPhase("Launch", Location.EARTH, Location.LEO));
+        Phase launch = onlyPhase();
+        history.run(new AddManeuverCommand(context, launch.getId(), "Ascent"));
+        Maneuver ascent = launch.getManeuvers().get(0);
+        history.run(new AddItemCommand(context, ascent.getId(), "fuel", Map.of("kg", 300)));
+        history.undo();
+        launch.start();
+
+        assertThatThrownBy(history::redo).isInstanceOf(IllegalPhaseTransitionException.class);
+        assertThat(history.redoDescriptions()).hasSize(1);
+
+        launch.reset();
+        history.redo();
+        assertThat(ascent.getItems()).hasSize(1);
+        assertThat(history.canRedo()).isFalse();
     }
 
     @Test

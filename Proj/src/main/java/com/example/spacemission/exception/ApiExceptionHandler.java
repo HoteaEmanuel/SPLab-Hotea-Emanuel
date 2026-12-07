@@ -1,6 +1,7 @@
 package com.example.spacemission.exception;
 
 import com.example.spacemission.command.NodeNotFoundException;
+import com.example.spacemission.state.IllegalPhaseTransitionException;
 import com.example.spacemission.validation.ValidationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ErrorBody> invalid(ValidationException e) {
         return respond(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage(), e.getRule());
+    }
+
+    @ExceptionHandler(IllegalPhaseTransitionException.class)
+    public ResponseEntity<ErrorBody> conflict(IllegalPhaseTransitionException e) {
+        return respond(HttpStatus.CONFLICT, e.getMessage(), null);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

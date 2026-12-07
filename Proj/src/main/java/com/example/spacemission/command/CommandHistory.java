@@ -20,23 +20,25 @@ public class CommandHistory {
     }
 
     public Optional<Command> undo() {
-        if (undoStack.isEmpty()) {
+        Command command = undoStack.peek();
+        if (command == null) {
             return Optional.empty();
         }
-        Command command = undoStack.pop();
         Optional<NodeRef> created = command.created();
         command.undo();
+        undoStack.pop();
         redoStack.push(new Undone(command, created));
         return Optional.of(command);
     }
 
     public Optional<Command> redo() {
-        if (redoStack.isEmpty()) {
+        Undone undone = redoStack.peek();
+        if (undone == null) {
             return Optional.empty();
         }
-        Undone undone = redoStack.pop();
         Command command = undone.command();
         command.execute();
+        redoStack.pop();
         undoStack.push(command);
         notifyIfRecreated(undone.created(), command.created());
         return Optional.of(command);
