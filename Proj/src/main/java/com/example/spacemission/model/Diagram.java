@@ -1,6 +1,7 @@
 package com.example.spacemission.model;
 
 import jakarta.persistence.Column;
+import com.example.spacemission.visitor.MissionVisitor;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -28,6 +29,11 @@ public class Diagram extends ManeuverItem {
     @Override
     public String getName() {
         return "Diagram " + kind;
+    }
+
+    @Override
+    public void accept(MissionVisitor visitor) {
+        visitor.visit(this);
     }
 
     public DiagramKind getKind() {

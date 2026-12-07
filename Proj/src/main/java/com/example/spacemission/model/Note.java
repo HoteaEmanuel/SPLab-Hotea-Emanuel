@@ -1,6 +1,7 @@
 package com.example.spacemission.model;
 
 import jakarta.persistence.Column;
+import com.example.spacemission.visitor.MissionVisitor;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
@@ -21,6 +22,11 @@ public class Note extends ManeuverItem {
     @Override
     public String getName() {
         return text;
+    }
+
+    @Override
+    public void accept(MissionVisitor visitor) {
+        visitor.visit(this);
     }
 
     public String getText() {

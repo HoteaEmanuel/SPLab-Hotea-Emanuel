@@ -2,6 +2,7 @@ package com.example.spacemission.model;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import com.example.spacemission.visitor.MissionVisitor;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -60,6 +61,11 @@ public class Mission implements MissionComponent {
 
     public double getDeltaVBudgetMps() {
         return deltaVBudgetMps;
+    }
+
+    @Override
+    public void accept(MissionVisitor visitor) {
+        visitor.visit(this);
     }
 
     @Override

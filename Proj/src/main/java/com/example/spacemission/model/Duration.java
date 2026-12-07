@@ -1,6 +1,7 @@
 package com.example.spacemission.model;
 
 import jakarta.persistence.Column;
+import com.example.spacemission.visitor.MissionVisitor;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
@@ -21,6 +22,11 @@ public class Duration extends ManeuverItem {
     @Override
     public String getName() {
         return "Duration " + hours + " h";
+    }
+
+    @Override
+    public void accept(MissionVisitor visitor) {
+        visitor.visit(this);
     }
 
     public double getHours() {

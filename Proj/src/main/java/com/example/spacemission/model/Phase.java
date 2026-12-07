@@ -2,6 +2,7 @@ package com.example.spacemission.model;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import com.example.spacemission.visitor.MissionVisitor;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -87,6 +88,11 @@ public class Phase implements MissionComponent {
 
     void setMission(Mission mission) {
         this.mission = mission;
+    }
+
+    @Override
+    public void accept(MissionVisitor visitor) {
+        visitor.visit(this);
     }
 
     @Override
