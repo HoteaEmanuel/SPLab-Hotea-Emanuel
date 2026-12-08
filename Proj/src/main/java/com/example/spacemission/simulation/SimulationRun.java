@@ -2,6 +2,8 @@ package com.example.spacemission.simulation;
 
 import com.example.spacemission.model.PhaseStatus;
 import com.example.spacemission.simulation.SimulationEvent.BudgetExceeded;
+import com.example.spacemission.simulation.SimulationEvent.Effect;
+import com.example.spacemission.simulation.SimulationEvent.Incident;
 import com.example.spacemission.simulation.SimulationEvent.ManeuverCompleted;
 import com.example.spacemission.simulation.SimulationEvent.ManeuverStarted;
 import com.example.spacemission.simulation.SimulationEvent.MissionCompleted;
@@ -19,16 +21,26 @@ import java.util.Map;
 
 public class SimulationRun {
 
+    private record LoggedIncident(int stepIndex, Incident incident) {
+    }
+
     private final SimulationPlan plan;
     private final MissionEventHub hub;
+    private final IncidentSource incidentSource;
+    private final List<LoggedIncident> incidentLog = new ArrayList<>();
     private int cursor = -1;
     private int furthest = -1;
     private boolean completed;
     private RunMode mode = RunMode.IDLE;
 
     public SimulationRun(SimulationPlan plan, MissionEventHub hub) {
+        this(plan, hub, IncidentSource.NONE);
+    }
+
+    public SimulationRun(SimulationPlan plan, MissionEventHub hub, IncidentSource incidentSource) {
         this.plan = plan;
         this.hub = hub;
+        this.incidentSource = incidentSource;
     }
 
     public synchronized SimulationState state() {
@@ -133,6 +145,12 @@ public class SimulationRun {
             }
         }
         hub.publish(new ManeuverStarted(next.maneuverId()));
+        if (firstVisit) {
+            incidentSource.roll(next).ifPresent(incident -> {
+                incidentLog.add(new LoggedIncident(to, incident));
+                hub.publish(incident);
+            });
+        }
         List<Resource> before = from < 0 ? List.of() : exceededAt(from);
         for (Resource resource : exceededAt(to)) {
             if (!before.contains(resource)) {
@@ -162,8 +180,26 @@ public class SimulationRun {
         }
     }
 
-    private List<Resource> exceededAt(int index) {
+    private Totals usedAt(int index) {
         Totals used = plan.step(index).cumulative();
+        for (LoggedIncident logged : incidentLog) {
+            if (logged.stepIndex() <= index) {
+                Effect effect = logged.incident().effect();
+                used = used.plus(new Totals(effect.fuelLossKg(), effect.deltaVLossMps(), 0));
+            }
+        }
+        return used;
+    }
+
+    private List<Incident> incidentsUpTo(int index) {
+        return incidentLog.stream()
+                .filter(logged -> logged.stepIndex() <= index)
+                .map(LoggedIncident::incident)
+                .toList();
+    }
+
+    private List<Resource> exceededAt(int index) {
+        Totals used = usedAt(index);
         List<Resource> exceeded = new ArrayList<>();
         if (used.fuelKg() > plan.fuelCapacityKg()) {
             exceeded.add(Resource.FUEL);
@@ -177,13 +213,14 @@ public class SimulationRun {
     private SimulationState snapshot(int from) {
         if (cursor < 0) {
             return new SimulationState(mode, cursor, from, null, null, List.of(),
-                    plan.fuelCapacityKg(), 0, 0, List.of(), phaseStatuses());
+                    plan.fuelCapacityKg(), 0, 0, List.of(), List.of(), phaseStatuses());
         }
         SimulationStep current = plan.step(cursor);
+        Totals used = usedAt(cursor);
         List<Long> path = plan.path(Math.max(from, 0), cursor);
         return new SimulationState(mode, cursor, from, current.phaseId(), current.maneuverId(), path,
-                plan.fuelRemainingAt(cursor), current.cumulative().deltaVMps(),
-                current.cumulative().durationHours(), exceededAt(cursor), phaseStatuses());
+                plan.fuelCapacityKg() - used.fuelKg(), used.deltaVMps(), used.durationHours(),
+                exceededAt(cursor), incidentsUpTo(cursor), phaseStatuses());
     }
 
     private Map<Long, PhaseStatus> phaseStatuses() {
