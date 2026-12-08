@@ -1,0 +1,179 @@
+package com.example.spacemission.simulation;
+
+import com.example.spacemission.model.PhaseStatus;
+import com.example.spacemission.simulation.SimulationEvent.BudgetExceeded;
+import com.example.spacemission.simulation.SimulationEvent.ManeuverCompleted;
+import com.example.spacemission.simulation.SimulationEvent.ManeuverStarted;
+import com.example.spacemission.simulation.SimulationEvent.MissionCompleted;
+import com.example.spacemission.simulation.SimulationEvent.MissionStarted;
+import com.example.spacemission.simulation.SimulationEvent.Navigated;
+import com.example.spacemission.simulation.SimulationEvent.PhaseCompleted;
+import com.example.spacemission.simulation.SimulationEvent.PhaseStarted;
+import com.example.spacemission.visitor.Resource;
+import com.example.spacemission.visitor.Totals;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public class SimulationRun {
+
+    private final SimulationPlan plan;
+    private final MissionEventHub hub;
+    private int cursor = -1;
+    private int furthest = -1;
+    private boolean completed;
+    private RunMode mode = RunMode.IDLE;
+
+    public SimulationRun(SimulationPlan plan, MissionEventHub hub) {
+        this.plan = plan;
+        this.hub = hub;
+    }
+
+    public synchronized SimulationState state() {
+        return snapshot(cursor);
+    }
+
+    public synchronized SimulationState step() {
+        requireSteps();
+        int from = cursor;
+        if (mode == RunMode.FINISHED) {
+            return snapshot(from);
+        }
+        if (cursor + 1 < plan.size()) {
+            moveForward();
+        } else {
+            finish();
+        }
+        return snapshot(from);
+    }
+
+    public synchronized SimulationState back() {
+        requireSteps();
+        if (cursor <= 0) {
+            return snapshot(cursor);
+        }
+        return goTo(cursor - 1);
+    }
+
+    public synchronized SimulationState goTo(int index) {
+        requireSteps();
+        plan.step(index);
+        int from = cursor;
+        if (index == from) {
+            if (mode == RunMode.FINISHED) {
+                mode = RunMode.PAUSED;
+            }
+            return snapshot(from);
+        }
+        if (index > cursor) {
+            while (cursor < index) {
+                moveForward();
+            }
+        } else {
+            cursor = index;
+            mode = RunMode.PAUSED;
+        }
+        hub.publish(new Navigated(from, index, plan.path(Math.max(from, 0), index)));
+        return snapshot(from);
+    }
+
+    private void moveForward() {
+        int from = cursor;
+        int to = cursor + 1;
+        SimulationStep next = plan.step(to);
+        boolean newPhase = from < 0 || plan.step(from).phaseId() != next.phaseId();
+        boolean firstVisit = to > furthest;
+
+        if (from >= 0) {
+            hub.publish(new ManeuverCompleted(plan.step(from).maneuverId()));
+        }
+        if (firstVisit) {
+            if (from < 0) {
+                hub.publish(new MissionStarted(plan.missionId()));
+            }
+            if (newPhase) {
+                if (from >= 0) {
+                    hub.publish(new PhaseCompleted(plan.step(from).phaseId()));
+                }
+                hub.publish(new PhaseStarted(next.phaseId()));
+            }
+        }
+        hub.publish(new ManeuverStarted(next.maneuverId()));
+        List<Resource> before = from < 0 ? List.of() : exceededAt(from);
+        for (Resource resource : exceededAt(to)) {
+            if (!before.contains(resource)) {
+                hub.publish(new BudgetExceeded(next.maneuverId(), resource));
+            }
+        }
+
+        cursor = to;
+        furthest = Math.max(furthest, to);
+        mode = RunMode.PAUSED;
+    }
+
+    private void finish() {
+        SimulationStep last = plan.step(cursor);
+        hub.publish(new ManeuverCompleted(last.maneuverId()));
+        if (!completed) {
+            hub.publish(new PhaseCompleted(last.phaseId()));
+            hub.publish(new MissionCompleted(plan.missionId()));
+            completed = true;
+        }
+        mode = RunMode.FINISHED;
+    }
+
+    private void requireSteps() {
+        if (plan.size() == 0) {
+            throw new IllegalStateException("The mission has no maneuvers to simulate");
+        }
+    }
+
+    private List<Resource> exceededAt(int index) {
+        Totals used = plan.step(index).cumulative();
+        List<Resource> exceeded = new ArrayList<>();
+        if (used.fuelKg() > plan.fuelCapacityKg()) {
+            exceeded.add(Resource.FUEL);
+        }
+        if (used.deltaVMps() > plan.deltaVBudgetMps()) {
+            exceeded.add(Resource.DELTA_V);
+        }
+        return exceeded;
+    }
+
+    private SimulationState snapshot(int from) {
+        if (cursor < 0) {
+            return new SimulationState(mode, cursor, from, null, null, List.of(),
+                    plan.fuelCapacityKg(), 0, 0, List.of(), phaseStatuses());
+        }
+        SimulationStep current = plan.step(cursor);
+        List<Long> path = plan.path(Math.max(from, 0), cursor);
+        return new SimulationState(mode, cursor, from, current.phaseId(), current.maneuverId(), path,
+                plan.fuelRemainingAt(cursor), current.cumulative().deltaVMps(),
+                current.cumulative().durationHours(), exceededAt(cursor), phaseStatuses());
+    }
+
+    private Map<Long, PhaseStatus> phaseStatuses() {
+        Map<Long, PhaseStatus> statuses = new LinkedHashMap<>();
+        Long currentPhase = cursor < 0 ? null : plan.step(cursor).phaseId();
+        boolean passedCurrent = false;
+        for (SimulationStep step : plan.steps()) {
+            long phaseId = step.phaseId();
+            if (statuses.containsKey(phaseId)) {
+                continue;
+            }
+            if (mode == RunMode.FINISHED) {
+                statuses.put(phaseId, PhaseStatus.COMPLETED);
+            } else if (currentPhase == null) {
+                statuses.put(phaseId, PhaseStatus.PLANNED);
+            } else if (phaseId == currentPhase) {
+                statuses.put(phaseId, PhaseStatus.ACTIVE);
+                passedCurrent = true;
+            } else {
+                statuses.put(phaseId, passedCurrent ? PhaseStatus.PLANNED : PhaseStatus.COMPLETED);
+            }
+        }
+        return statuses;
+    }
+}
