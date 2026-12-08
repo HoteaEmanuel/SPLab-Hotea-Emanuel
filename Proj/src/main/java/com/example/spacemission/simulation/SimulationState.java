@@ -1,6 +1,7 @@
 package com.example.spacemission.simulation;
 
 import com.example.spacemission.model.PhaseStatus;
+import com.example.spacemission.simulation.SimulationEvent.Incident;
 import com.example.spacemission.visitor.Resource;
 
 import java.util.List;
@@ -17,11 +18,13 @@ public record SimulationState(
         double deltaVUsedMps,
         double elapsedHours,
         List<Resource> exceeded,
+        List<Incident> incidents,
         Map<Long, PhaseStatus> phaseStatus) {
 
     public SimulationState {
         path = List.copyOf(path);
         exceeded = List.copyOf(exceeded);
+        incidents = List.copyOf(incidents);
         phaseStatus = Map.copyOf(phaseStatus);
     }
 }
