@@ -29,6 +29,21 @@ public class DeltaV extends ManeuverItem {
         visitor.visit(this);
     }
 
+
+    @Override
+    public DeltaV copy() {
+        return new DeltaV(mps);
+    }
+
+    @Override
+    public void copyValuesFrom(ManeuverItem other) {
+        if (!(other instanceof DeltaV deltaV)) {
+            throw new IllegalArgumentException(
+                    "Cannot change a DeltaV into a " + other.getClass().getSimpleName());
+        }
+        this.mps = deltaV.mps;
+    }
+
     public double getMps() {
         return mps;
     }

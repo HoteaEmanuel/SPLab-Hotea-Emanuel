@@ -76,6 +76,12 @@ public class Phase implements MissionComponent {
         return status;
     }
 
+    public void edit(String name, Location fromLocation, Location toLocation) {
+        this.name = name;
+        this.fromLocation = fromLocation;
+        this.toLocation = toLocation;
+    }
+
     public void start() {
         status = PhaseStates.of(status).start().status();
     }

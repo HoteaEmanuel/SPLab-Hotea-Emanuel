@@ -29,6 +29,20 @@ public class Note extends ManeuverItem {
         visitor.visit(this);
     }
 
+    @Override
+    public Note copy() {
+        return new Note(text);
+    }
+
+    @Override
+    public void copyValuesFrom(ManeuverItem other) {
+        if (!(other instanceof Note note)) {
+            throw new IllegalArgumentException(
+                    "Cannot change a Note into a " + other.getClass().getSimpleName());
+        }
+        this.text = note.text;
+    }
+
     public String getText() {
         return text;
     }
