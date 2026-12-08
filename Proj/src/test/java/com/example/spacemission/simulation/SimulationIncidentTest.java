@@ -1,9 +1,12 @@
 package com.example.spacemission.simulation;
 
+import com.example.spacemission.model.PhaseStatus;
 import com.example.spacemission.simulation.SimulationEvent.BudgetExceeded;
 import com.example.spacemission.simulation.SimulationEvent.Effect;
 import com.example.spacemission.simulation.SimulationEvent.Incident;
 import com.example.spacemission.simulation.SimulationEvent.ManeuverStarted;
+import com.example.spacemission.simulation.SimulationEvent.MissionAborted;
+import com.example.spacemission.simulation.SimulationEvent.Navigated;
 import com.example.spacemission.visitor.Resource;
 import com.example.spacemission.visitor.Totals;
 import org.junit.jupiter.api.Test;
@@ -135,6 +138,96 @@ class SimulationIncidentTest {
         assertThat(rolled).containsExactly(0, 1, 2, 3, 4);
         assertThat(state.incidents()).extracting(Incident::id).containsExactly("i1", "i2");
         assertThat(state.fuelRemainingKg()).isEqualTo(1000 - 1110 - 30);
+    }
+
+    private static Incident engineFailure(long maneuverId) {
+        return new Incident("f1", IncidentSeverity.CRITICAL, "Main engine failure", maneuverId, Effect.NONE);
+    }
+
+    @Test
+    void aCriticalIncidentAbortsTheMissionAndTheAbortIsTheLastEvent() {
+        SimulationRun run = runWith(Map.of(2, engineFailure(20)));
+        run.goTo(1);
+        events.clear();
+
+        SimulationState state = run.step();
+
+        assertThat(events.subList(events.size() - 3, events.size())).containsExactly(
+                new ManeuverStarted(20), engineFailure(20), new MissionAborted(99, "Main engine failure"));
+        assertThat(state.mode()).isEqualTo(RunMode.ABORTED);
+        assertThat(state.cursor()).isEqualTo(2);
+        assertThat(state.phaseStatus()).isEqualTo(Map.of(
+                1L, PhaseStatus.COMPLETED, 2L, PhaseStatus.ACTIVE, 3L, PhaseStatus.PLANNED));
+    }
+
+    @Test
+    void anAbortedMissionDoesNotMoveOrPlayAnyMore() {
+        SimulationRun run = runWith(Map.of(2, engineFailure(20)));
+        run.goTo(2);
+        events.clear();
+
+        run.step();
+        run.play();
+        run.tick();
+        SimulationState jumped = run.goTo(4);
+
+        assertThat(events).isEmpty();
+        assertThat(jumped.cursor()).isEqualTo(2);
+        assertThat(jumped.mode()).isEqualTo(RunMode.ABORTED);
+    }
+
+    @Test
+    void aTickThatReachesTheFailureStopsThePlayingMode() {
+        SimulationRun run = runWith(Map.of(2, engineFailure(20)));
+        run.play();
+
+        run.tick();
+        run.tick();
+        SimulationState state = run.tick();
+
+        assertThat(state.mode()).isEqualTo(RunMode.ABORTED);
+        assertThat(run.tick().cursor()).isEqualTo(2);
+    }
+
+    @Test
+    void aJumpForwardStopsAtTheFailingStep() {
+        SimulationRun run = runWith(Map.of(2, engineFailure(20)));
+
+        SimulationState state = run.goTo(4);
+
+        assertThat(state.cursor()).isEqualTo(2);
+        assertThat(state.mode()).isEqualTo(RunMode.ABORTED);
+        assertThat(rolled).containsExactly(0, 1, 2);
+        assertThat(events.get(events.size() - 1)).isEqualTo(new Navigated(-1, 2, List.of(10L, 11L, 20L)));
+    }
+
+    @Test
+    void goingBackBeforeTheFailureLiftsTheAbortAndGoingForwardHitsItAgainSilently() {
+        SimulationRun run = runWith(Map.of(2, engineFailure(20)));
+        run.goTo(2);
+
+        SimulationState back = run.back();
+        assertThat(back.mode()).isEqualTo(RunMode.PAUSED);
+        assertThat(back.cursor()).isEqualTo(1);
+        assertThat(back.incidents()).isEmpty();
+        events.clear();
+
+        SimulationState again = run.step();
+
+        assertThat(again.mode()).isEqualTo(RunMode.ABORTED);
+        assertThat(again.incidents()).containsExactly(engineFailure(20));
+        assertThat(events).noneMatch(MissionAborted.class::isInstance);
+        assertThat(rolled).containsExactly(0, 1, 2);
+    }
+
+    @Test
+    void aNonCriticalIncidentDoesNotAbort() {
+        SimulationRun run = runWith(Map.of(2, incident("i1", 20, 100, 50)));
+
+        SimulationState state = run.goTo(2);
+
+        assertThat(state.mode()).isEqualTo(RunMode.PAUSED);
+        assertThat(events).noneMatch(MissionAborted.class::isInstance);
     }
 
     @Test
