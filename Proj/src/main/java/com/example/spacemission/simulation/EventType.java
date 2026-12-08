@@ -1,0 +1,16 @@
+package com.example.spacemission.simulation;
+
+public enum EventType {
+    MISSION_STARTED,
+    PHASE_STARTED,
+    MANEUVER_STARTED,
+    PROGRESS,
+    MANEUVER_COMPLETED,
+    PHASE_COMPLETED,
+    MISSION_COMPLETED,
+    BUDGET_EXCEEDED,
+    MISSION_ABORTED,
+    INCIDENT,
+    PLAN_CHANGED,
+    NAVIGATED
+}
