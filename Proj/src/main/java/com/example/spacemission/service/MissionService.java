@@ -1,7 +1,8 @@
 package com.example.spacemission.service;
 
+import com.example.spacemission.command.HistoryRegistry;
 import com.example.spacemission.command.NodeNotFoundException;
-import com.example.spacemission.dto.CreateMissionRequest;
+import com.example.spacemission.dto.MissionRequest;
 import com.example.spacemission.dto.MissionResponse;
 import com.example.spacemission.dto.SummaryResponse;
 import com.example.spacemission.dto.TreeNode;
@@ -24,10 +25,12 @@ public class MissionService {
 
     private final MissionRepository missions;
     private final SimulationRegistry registry;
+    private final HistoryRegistry histories;
 
-    public MissionService(MissionRepository missions, SimulationRegistry registry) {
+    public MissionService(MissionRepository missions, SimulationRegistry registry, HistoryRegistry histories) {
         this.missions = missions;
         this.registry = registry;
+        this.histories = histories;
     }
 
     @Transactional(readOnly = true)
@@ -35,7 +38,7 @@ public class MissionService {
         return missions.findAll(Sort.by("id")).stream().map(MissionResponse::from).toList();
     }
 
-    public MissionResponse create(CreateMissionRequest request) {
+    public MissionResponse create(MissionRequest request) {
         Mission mission = missions.save(
                 new Mission(request.name(), request.fuelCapacityKg(), request.deltaVBudgetMps()));
         return MissionResponse.from(mission);
@@ -46,9 +49,19 @@ public class MissionService {
         return MissionResponse.from(find(id));
     }
 
+    public void update(long id, MissionRequest request) {
+        Mission mission = find(id);
+        if (registry.isUnderWay(id)) {
+            throw new MissionBusyException();
+        }
+        mission.update(request.name(), request.fuelCapacityKg(), request.deltaVBudgetMps());
+        registry.planChanged(id);
+    }
+
     public void delete(long id) {
         missions.delete(find(id));
         registry.remove(id);
+        histories.remove(id);
     }
 
     @Transactional(readOnly = true)

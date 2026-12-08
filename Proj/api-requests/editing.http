@@ -1,0 +1,443 @@
+# Editing API: add, edit, undo, redo, the history and the rejected cases.
+#
+# Start the application, then run the requests from top to bottom (or use
+# "Run all requests in file"). No environment has to be selected.
+#
+# The file creates its own mission, works on it and deletes it at the end, so it
+# can be run again and again. The demo missions are not changed: the rejected
+# requests against Lunar Landing (id 1) are refused before anything is written.
+#
+# Editing is refused with 409 while a mission is being simulated; that case is
+# in simulation.http. The undo history lives in memory, so it is empty again
+# after a restart.
+
+@host = http://localhost:8080
+@lunarId = 1
+
+### Create a mission to work on (fuel capacity 1000 kg)
+POST {{host}}/api/missions
+Content-Type: application/json
+
+{
+  "name": "Editing demo",
+  "fuelCapacityKg": 1000,
+  "deltaVBudgetMps": 20000
+}
+
+> {%
+    client.test("Created", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+    });
+    client.global.set("editMissionId", response.body.id);
+%}
+
+### Add a phase (replies with the new id only)
+POST {{host}}/api/missions/{{editMissionId}}/phases
+Content-Type: application/json
+
+{
+  "name": "Launch",
+  "from": "EARTH",
+  "to": "LEO"
+}
+
+> {%
+    client.test("Phase added", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+        client.assert(typeof response.body.id === "number", "Expected an id");
+    });
+    client.global.set("phaseId", response.body.id);
+%}
+
+### Add a maneuver to the phase
+POST {{host}}/api/phases/{{phaseId}}/maneuvers
+Content-Type: application/json
+
+{
+  "name": "Ascent burn"
+}
+
+> {%
+    client.test("Maneuver added", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+        client.assert(typeof response.body.id === "number", "Expected an id");
+    });
+    client.global.set("maneuverId", response.body.id);
+%}
+
+### Add a fuel item to the maneuver (other types: delta_v, duration, note, diagram)
+POST {{host}}/api/maneuvers/{{maneuverId}}/items
+Content-Type: application/json
+
+{
+  "type": "fuel",
+  "params": { "kg": 600 }
+}
+
+> {%
+    client.test("Item added", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+        client.assert(typeof response.body.id === "number", "Expected an id");
+    });
+    client.global.set("itemId", response.body.id);
+%}
+
+### The tree now holds the three nodes
+GET {{host}}/api/missions/{{editMissionId}}/tree
+
+> {%
+    client.test("Phase, maneuver and item are there", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        const phase = response.body.children[0];
+        client.assert(phase.name === "Launch", "Wrong phase name");
+        client.assert(phase.children[0].name === "Ascent burn", "Wrong maneuver name");
+        client.assert(phase.children[0].children[0].data.kg === 600, "Wrong fuel amount");
+        client.assert(response.body.totals.fuelKg === 600, "Wrong fuel total");
+    });
+%}
+
+### Edit the fuel item (the kind of an item cannot change, only its values)
+PUT {{host}}/api/items/{{itemId}}
+Content-Type: application/json
+
+{
+  "type": "fuel",
+  "params": { "kg": 700 }
+}
+
+> {%
+    client.test("Item edited", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### Rename the maneuver
+PUT {{host}}/api/maneuvers/{{maneuverId}}
+Content-Type: application/json
+
+{
+  "name": "Ascent to orbit"
+}
+
+> {%
+    client.test("Maneuver renamed", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### Edit the phase (name and route)
+PUT {{host}}/api/phases/{{phaseId}}
+Content-Type: application/json
+
+{
+  "name": "Launch to orbit",
+  "from": "EARTH",
+  "to": "LEO"
+}
+
+> {%
+    client.test("Phase edited", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### Rename the mission and change its delta-v budget (a plain update, it is not undoable)
+PUT {{host}}/api/missions/{{editMissionId}}
+Content-Type: application/json
+
+{
+  "name": "Editing demo (renamed)",
+  "fuelCapacityKg": 1000,
+  "deltaVBudgetMps": 18000
+}
+
+> {%
+    client.test("Mission updated", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### The tree shows every edit
+GET {{host}}/api/missions/{{editMissionId}}/tree
+
+> {%
+    client.test("Edits are visible", function () {
+        client.assert(response.body.name === "Editing demo (renamed)", "Wrong mission name");
+        client.assert(response.body.data.deltaVBudgetMps === 18000, "Wrong budget");
+        const phase = response.body.children[0];
+        client.assert(phase.name === "Launch to orbit", "Wrong phase name");
+        client.assert(phase.children[0].name === "Ascent to orbit", "Wrong maneuver name");
+        client.assert(phase.children[0].children[0].data.kg === 700, "Wrong fuel amount");
+        client.assert(response.body.totals.fuelKg === 700, "Wrong fuel total");
+    });
+%}
+
+### The history, newest step first (six steps; the mission update is not one of them)
+GET {{host}}/api/missions/{{editMissionId}}/history
+
+> {%
+    client.test("Six steps to undo, none to redo", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.undo.length === 6, "Expected 6 steps but got " + response.body.undo.length);
+        client.assert(response.body.undo[0].startsWith("Edit phase"), "Newest step should be the phase edit");
+        client.assert(response.body.undo[5].startsWith("Add phase"), "Oldest step should be the phase add");
+        client.assert(response.body.redo.length === 0, "Nothing to redo yet");
+    });
+%}
+
+### Undo the last step (the phase edit)
+POST {{host}}/api/missions/{{editMissionId}}/undo
+
+> {%
+    client.test("Undone", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### The phase has its old name again
+GET {{host}}/api/missions/{{editMissionId}}/tree
+
+> {%
+    client.test("Old name is back", function () {
+        client.assert(response.body.children[0].name === "Launch", "Wrong phase name");
+    });
+%}
+
+### Redo it (undoing an ADD and redoing it gives the node a new id, so reload the tree after every undo or redo)
+POST {{host}}/api/missions/{{editMissionId}}/redo
+
+> {%
+    client.test("Redone", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### The edit is back, and the history moved one step
+GET {{host}}/api/missions/{{editMissionId}}/history
+
+> {%
+    client.test("Six steps to undo again", function () {
+        client.assert(response.body.undo.length === 6, "Expected 6 steps");
+        client.assert(response.body.redo.length === 0, "Nothing left to redo");
+    });
+%}
+
+### Fuel above the capacity is rejected: 700 + 400 passes 1000 kg (422, rule BudgetHandler)
+POST {{host}}/api/maneuvers/{{maneuverId}}/items
+Content-Type: application/json
+
+{
+  "type": "fuel",
+  "params": { "kg": 400 }
+}
+
+> {%
+    client.test("Over the capacity", function () {
+        client.assert(response.status === 422, "Expected 422 but got " + response.status);
+        client.assert(response.body.rule === "BudgetHandler", "Wrong rule: " + response.body.rule);
+    });
+%}
+
+### A phase name that is already used is rejected, case does not matter (422, rule UniquePhaseNameHandler)
+POST {{host}}/api/missions/{{editMissionId}}/phases
+Content-Type: application/json
+
+{
+  "name": "launch TO ORBIT",
+  "from": "LEO",
+  "to": "LLO"
+}
+
+> {%
+    client.test("Duplicate name", function () {
+        client.assert(response.status === 422, "Expected 422 but got " + response.status);
+        client.assert(response.body.rule === "UniquePhaseNameHandler", "Wrong rule: " + response.body.rule);
+    });
+%}
+
+### A phase cannot start and end at the same place (422, rule DistinctLocationsHandler)
+POST {{host}}/api/missions/{{editMissionId}}/phases
+Content-Type: application/json
+
+{
+  "name": "Loop",
+  "from": "LEO",
+  "to": "leo"
+}
+
+> {%
+    client.test("Same place", function () {
+        client.assert(response.status === 422, "Expected 422 but got " + response.status);
+        client.assert(response.body.rule === "DistinctLocationsHandler", "Wrong rule: " + response.body.rule);
+    });
+%}
+
+### An unknown location is a bad request and the message lists the valid codes
+POST {{host}}/api/missions/{{editMissionId}}/phases
+Content-Type: application/json
+
+{
+  "name": "Detour",
+  "from": "EARTH",
+  "to": "PLUTO"
+}
+
+> {%
+    client.test("Unknown location", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message.startsWith("Unknown location: PLUTO"), "Wrong message: " + response.body.message);
+    });
+%}
+
+### Blank fields are a bad request and every problem is listed
+POST {{host}}/api/missions/{{editMissionId}}/phases
+Content-Type: application/json
+
+{
+  "name": " ",
+  "from": "",
+  "to": "LEO"
+}
+
+> {%
+    client.test("Blank fields", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message.includes("name must not be blank"), "Missing name message");
+        client.assert(response.body.message.includes("from must not be blank"), "Missing from message");
+    });
+%}
+
+### An unknown item type is a bad request
+POST {{host}}/api/maneuvers/{{maneuverId}}/items
+Content-Type: application/json
+
+{
+  "type": "engine",
+  "params": {}
+}
+
+> {%
+    client.test("Unknown item type", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message === "Unknown item type: engine", "Wrong message: " + response.body.message);
+    });
+%}
+
+### The kind of an item cannot be changed (a fuel item cannot become a note)
+PUT {{host}}/api/items/{{itemId}}
+Content-Type: application/json
+
+{
+  "type": "note",
+  "params": { "text": "hello" }
+}
+
+> {%
+    client.test("Kind change refused", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message.includes("Cannot change"), "Wrong message: " + response.body.message);
+    });
+%}
+
+### An unknown parent is not found
+POST {{host}}/api/phases/999999/maneuvers
+Content-Type: application/json
+
+{
+  "name": "Ghost"
+}
+
+> {%
+    client.test("Phase not found", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+        client.assert(response.body.message === "Phase not found: 999999", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Find a maneuver of Lunar Landing
+GET {{host}}/api/missions/{{lunarId}}/tree
+
+> {%
+    client.test("Lunar Landing has maneuvers", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.children[0].children.length > 0, "Expected a maneuver");
+    });
+    client.global.set("lunarManeuverId", response.body.children[0].children[0].id);
+%}
+
+### Lunar Landing has about 750 kg of fuel to spare: adding 800 kg is refused and changes nothing (422)
+POST {{host}}/api/maneuvers/{{lunarManeuverId}}/items
+Content-Type: application/json
+
+{
+  "type": "fuel",
+  "params": { "kg": 800 }
+}
+
+> {%
+    client.test("Over the budget", function () {
+        client.assert(response.status === 422, "Expected 422 but got " + response.status);
+        client.assert(response.body.rule === "BudgetHandler", "Wrong rule: " + response.body.rule);
+    });
+%}
+
+### Another mission, with no history yet
+POST {{host}}/api/missions
+Content-Type: application/json
+
+{
+  "name": "Empty history",
+  "fuelCapacityKg": 1000,
+  "deltaVBudgetMps": 1000
+}
+
+> {%
+    client.global.set("emptyMissionId", response.body.id);
+%}
+
+### Nothing to undo (409)
+POST {{host}}/api/missions/{{emptyMissionId}}/undo
+
+> {%
+    client.test("Nothing to undo", function () {
+        client.assert(response.status === 409, "Expected 409 but got " + response.status);
+        client.assert(response.body.message === "Nothing to undo", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Nothing to redo (409)
+POST {{host}}/api/missions/{{emptyMissionId}}/redo
+
+> {%
+    client.test("Nothing to redo", function () {
+        client.assert(response.status === 409, "Expected 409 but got " + response.status);
+        client.assert(response.body.message === "Nothing to redo", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Clean up: delete the working mission (its history goes with it)
+DELETE {{host}}/api/missions/{{editMissionId}}
+
+> {%
+    client.test("Deleted", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### Clean up: delete the second mission
+DELETE {{host}}/api/missions/{{emptyMissionId}}
+
+> {%
+    client.test("Deleted", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### The history of a deleted mission is not found
+GET {{host}}/api/missions/{{editMissionId}}/history
+
+> {%
+    client.test("Gone", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+    });
+%}

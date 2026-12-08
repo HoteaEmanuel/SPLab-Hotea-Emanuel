@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LocationTest {
 
@@ -36,6 +37,20 @@ class LocationTest {
         assertThat(Location.LVO.parent()).contains(Location.VENUS);
         assertThat(Location.MARS.label()).isEqualTo("Mars");
         assertThat(Location.LEO.label()).isEqualTo("Low Earth orbit");
+    }
+
+    @Test
+    void parseIgnoresCaseAndSurroundingSpaces() {
+        assertThat(Location.parse("LEO")).isEqualTo(Location.LEO);
+        assertThat(Location.parse("  mars ")).isEqualTo(Location.MARS);
+    }
+
+    @Test
+    void parseRejectsAnUnknownCodeAndListsTheValidOnes() {
+        assertThatThrownBy(() -> Location.parse("PLUTO"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("Unknown location: PLUTO (valid: EARTH, LEO, GEO, MOON")
+                .hasMessageEndingWith("LVO)");
     }
 
     @Test

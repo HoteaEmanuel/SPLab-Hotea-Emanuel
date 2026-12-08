@@ -1,6 +1,9 @@
 package com.example.spacemission.model;
 
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public enum Location {
 
@@ -38,5 +41,15 @@ public enum Location {
 
     public Optional<Location> parent() {
         return Optional.ofNullable(parent);
+    }
+
+    public static Location parse(String code) {
+        String trimmed = code.trim();
+        try {
+            return valueOf(trimmed.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            String valid = Arrays.stream(values()).map(Location::name).collect(Collectors.joining(", "));
+            throw new IllegalArgumentException("Unknown location: " + trimmed + " (valid: " + valid + ")");
+        }
     }
 }
