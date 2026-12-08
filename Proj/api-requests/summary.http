@@ -1,0 +1,108 @@
+# Mission summary: the totals and whether the plan fits the budgets.
+#
+# Response: totals (fuelKg, deltaVMps, durationHours), feasible, and for each
+# budget the id of the maneuver where the running total FIRST passes it
+# (fuelExceededAtManeuverId, deltaVExceededAtManeuverId; null when never).
+# Reaching a budget exactly is fine, only going over it counts. Duration never
+# counts against a budget. The maneuver id is the same id the tree uses.
+#
+# On a fresh database the demo missions have these ids:
+#   1 Lunar Landing, 2 Mars Transfer, 3 Venus Flyby, 4 Sandbox (empty)
+
+@host = http://localhost:8080
+@lunarId = 1
+@marsId = 2
+@venusId = 3
+@sandboxId = 4
+
+### Lunar Landing: fits both budgets with a few percent to spare
+GET {{host}}/api/missions/{{lunarId}}/summary
+
+> {%
+    client.test("Feasible, nothing exceeded", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.feasible === true, "Expected a feasible mission");
+        client.assert(response.body.fuelExceededAtManeuverId === null, "Fuel should not be exceeded");
+        client.assert(response.body.deltaVExceededAtManeuverId === null, "Delta-v should not be exceeded");
+    });
+    client.test("Totals of the plan", function () {
+        client.assert(response.body.totals.fuelKg === 14250, "Wrong fuel total: " + response.body.totals.fuelKg);
+        client.assert(response.body.totals.deltaVMps === 15200, "Wrong delta-v total: " + response.body.totals.deltaVMps);
+    });
+%}
+
+### Mars Transfer: over the fuel budget, and the summary names the maneuver
+GET {{host}}/api/missions/{{marsId}}/summary
+
+> {%
+    client.test("Not feasible because of fuel only", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.feasible === false, "Expected an infeasible mission");
+        client.assert(typeof response.body.fuelExceededAtManeuverId === "number", "Expected a maneuver id for fuel");
+        client.assert(response.body.deltaVExceededAtManeuverId === null, "Delta-v should hold");
+    });
+    client.test("The plan needs more fuel than the 20000 kg capacity", function () {
+        client.assert(response.body.totals.fuelKg === 20750, "Wrong fuel total: " + response.body.totals.fuelKg);
+    });
+    client.global.set("exceededManeuverId", response.body.fuelExceededAtManeuverId);
+%}
+
+### Which maneuver is that? Find the id from the previous request in the Mars tree
+# Run the Mars summary above first: it stores the id.
+GET {{host}}/api/missions/{{marsId}}/tree
+
+> {%
+    function find(node, matches) {
+        if (matches(node)) { return node; }
+        for (const child of node.children) {
+            const hit = find(child, matches);
+            if (hit) { return hit; }
+        }
+        return null;
+    }
+
+    client.test("The summary and the tree use the same ids", function () {
+        const id = client.global.get("exceededManeuverId");
+        client.assert(id !== null && id !== undefined, "Run the Mars summary request first");
+        const maneuver = find(response.body, node => node.type === "MANEUVER" && node.id === id);
+        client.assert(maneuver !== null, "No maneuver with id " + id + " in the tree");
+        client.assert(maneuver.name === "Mars orbit insertion", "Unexpected maneuver: " + maneuver.name);
+    });
+%}
+
+### Venus Flyby: feasible, but only just on delta-v
+GET {{host}}/api/missions/{{venusId}}/summary
+
+> {%
+    client.test("Feasible with almost no delta-v margin", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.feasible === true, "Expected a feasible mission");
+        client.assert(response.body.totals.deltaVMps === 13890, "Wrong delta-v total: " + response.body.totals.deltaVMps);
+        client.assert(response.body.totals.deltaVMps <= 14000, "Should still fit the 14000 m/s budget");
+    });
+    client.test("The long cruise shows in the duration", function () {
+        client.assert(response.body.totals.durationHours > 3600, "Expected more than 3600 hours");
+    });
+%}
+
+### Sandbox: an empty mission has zero totals and is feasible
+GET {{host}}/api/missions/{{sandboxId}}/summary
+
+> {%
+    client.test("Zero totals, feasible", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.feasible === true, "Expected feasible");
+        client.assert(response.body.totals.fuelKg === 0 && response.body.totals.deltaVMps === 0, "Expected zero totals");
+        client.assert(response.body.fuelExceededAtManeuverId === null, "Nothing to exceed");
+    });
+%}
+
+### Error: unknown mission (404)
+GET {{host}}/api/missions/999999/summary
+
+> {%
+    client.test("Not found with a message", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+        client.assert(response.body.message === "Mission not found: 999999", "Wrong message");
+    });
+%}

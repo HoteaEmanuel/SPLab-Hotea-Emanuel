@@ -37,13 +37,11 @@ public class Phase implements MissionComponent {
     @Column(nullable = false)
     private PhaseStatus status = PhaseStatus.PLANNED;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "from_location", nullable = false)
-    private Location fromLocation;
+    private String fromLocation;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "to_location", nullable = false)
-    private Location toLocation;
+    private String toLocation;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "mission_id", nullable = false)
@@ -58,8 +56,8 @@ public class Phase implements MissionComponent {
 
     public Phase(String name, Location fromLocation, Location toLocation) {
         this.name = name;
-        this.fromLocation = fromLocation;
-        this.toLocation = toLocation;
+        this.fromLocation = fromLocation.name();
+        this.toLocation = toLocation.name();
     }
 
     @Override
@@ -78,8 +76,8 @@ public class Phase implements MissionComponent {
 
     public void edit(String name, Location fromLocation, Location toLocation) {
         this.name = name;
-        this.fromLocation = fromLocation;
-        this.toLocation = toLocation;
+        this.fromLocation = fromLocation.name();
+        this.toLocation = toLocation.name();
     }
 
     public void start() {
@@ -103,11 +101,11 @@ public class Phase implements MissionComponent {
     }
 
     public Location getFromLocation() {
-        return fromLocation;
+        return Location.valueOf(fromLocation);
     }
 
     public Location getToLocation() {
-        return toLocation;
+        return Location.valueOf(toLocation);
     }
 
     public Mission getMission() {

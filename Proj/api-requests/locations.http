@@ -1,0 +1,19 @@
+# The catalog of places a phase can start from or go to. The frontend uses it to
+# lay out the route map and to fill the from / to dropdowns, so nothing about
+# planets is hard-coded there. "code" is the value a phase stores in from / to.
+# An orbit has a "parent": the code of the body it circles.
+
+@host = http://localhost:8080
+
+### List the locations (bodies and orbits, in catalog order)
+GET {{host}}/api/locations
+
+> {%
+    client.test("Has bodies and orbits", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        const codes = response.body.map(location => location.code);
+        client.assert(codes.includes("EARTH") && codes.includes("MARS"), "Expected EARTH and MARS");
+        const leo = response.body.find(location => location.code === "LEO");
+        client.assert(leo.kind === "ORBIT" && leo.parent === "EARTH", "LEO should orbit EARTH");
+    });
+%}
