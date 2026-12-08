@@ -1,5 +1,6 @@
 package com.example.spacemission.simulation;
 
+import com.example.spacemission.command.NodeNotFoundException;
 import com.example.spacemission.model.PhaseStatus;
 import com.example.spacemission.simulation.SimulationEvent.BudgetExceeded;
 import com.example.spacemission.simulation.SimulationEvent.Effect;
@@ -125,10 +126,16 @@ public class SimulationRun {
         return snapshot(from);
     }
 
+    public SimulationState goToManeuver(long maneuverId) {
+        int index = plan.indexOfManeuver(maneuverId)
+                .orElseThrow(() -> new NodeNotFoundException("Maneuver", maneuverId));
+        return goTo(index);
+    }
+
     public synchronized SimulationState inject(IncidentSeverity severity, String message, Effect effect) {
         requireSteps();
         if (cursor < 0 || ended()) {
-            throw new IllegalStateException("Incidents can only be injected while the mission is under way");
+            throw new SimulationStateException("Incidents can only be injected while the mission is under way");
         }
         List<Resource> before = exceededAt(cursor);
         Incident incident = new Incident("manual-" + (incidentLog.size() + 1), severity, message,
@@ -217,7 +224,7 @@ public class SimulationRun {
 
     private void requireSteps() {
         if (plan.size() == 0) {
-            throw new IllegalStateException("The mission has no maneuvers to simulate");
+            throw new SimulationStateException("The mission has no maneuvers to simulate");
         }
     }
 

@@ -26,13 +26,6 @@ public sealed interface SimulationEvent {
         }
     }
 
-    record Progress(long maneuverId, double progress, double fuelRemainingKg,
-                    double deltaVUsedMps, double elapsedHours) implements SimulationEvent {
-        public EventType type() {
-            return EventType.PROGRESS;
-        }
-    }
-
     record ManeuverCompleted(long maneuverId) implements SimulationEvent {
         public EventType type() {
             return EventType.MANEUVER_COMPLETED;

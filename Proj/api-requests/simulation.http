@@ -1,0 +1,281 @@
+# Simulation API: step, back, goto, play, pause, incidents, stop and the live stream.
+#
+# Start the application, then run the requests from top to bottom (or use
+# "Run all requests in file"). No environment has to be selected.
+#
+# The file creates its own small mission, runs it and deletes it at the end, so
+# the demo missions are never left running.
+#
+# Incidents also happen at random while a mission runs (about 20% per maneuver;
+# some cost fuel, a critical one aborts the run). The checks allow for the fuel
+# cost. If one fails because the run was aborted, run "Stop the simulation"
+# and start again.
+#
+# The live stream is not a request here, because it never ends and would block
+# "Run all requests". Open it in a second terminal, AFTER the first step or play:
+#   curl -N http://localhost:8080/api/missions/<missionId>/simulation/events
+# The mission id is printed by the first request below (see the response body).
+
+@host = http://localhost:8080
+
+### Create a mission to run
+POST {{host}}/api/missions
+Content-Type: application/json
+
+{
+  "name": "Simulation demo",
+  "fuelCapacityKg": 1000,
+  "deltaVBudgetMps": 20000
+}
+
+> {%
+    client.test("Created", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+    });
+    client.global.set("simMissionId", response.body.id);
+%}
+
+### Add a phase
+POST {{host}}/api/missions/{{simMissionId}}/phases
+Content-Type: application/json
+
+{
+  "name": "Launch",
+  "from": "EARTH",
+  "to": "LEO"
+}
+
+> {%
+    client.global.set("simPhaseId", response.body.id);
+%}
+
+### Add the first maneuver
+POST {{host}}/api/phases/{{simPhaseId}}/maneuvers
+Content-Type: application/json
+
+{
+  "name": "Ascent"
+}
+
+> {%
+    client.global.set("simFirstId", response.body.id);
+%}
+
+### Add the second maneuver
+POST {{host}}/api/phases/{{simPhaseId}}/maneuvers
+Content-Type: application/json
+
+{
+  "name": "Circularize"
+}
+
+> {%
+    client.global.set("simSecondId", response.body.id);
+%}
+
+### Give the first maneuver some fuel
+POST {{host}}/api/maneuvers/{{simFirstId}}/items
+Content-Type: application/json
+
+{
+  "type": "fuel",
+  "params": { "kg": 300 }
+}
+
+### Give the second maneuver some fuel
+POST {{host}}/api/maneuvers/{{simSecondId}}/items
+Content-Type: application/json
+
+{
+  "type": "fuel",
+  "params": { "kg": 300 }
+}
+
+### The position before anything has run
+GET {{host}}/api/missions/{{simMissionId}}/simulation
+
+> {%
+    client.test("Idle, nothing started", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.mode === "IDLE", "Expected IDLE but got " + response.body.mode);
+        client.assert(response.body.cursor === -1, "Expected cursor -1");
+        client.assert(response.body.fuelRemainingKg === 1000, "Expected full fuel");
+    });
+%}
+
+### The live stream is refused while the mission is only being planned (409)
+GET {{host}}/api/missions/{{simMissionId}}/simulation/events
+
+> {%
+    client.test("Not running, no stream", function () {
+        client.assert(response.status === 409, "Expected 409 but got " + response.status);
+        client.assert(response.body.message === "The mission is not running", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Step: move to the first maneuver (the run starts)
+POST {{host}}/api/missions/{{simMissionId}}/simulation/step
+
+> {%
+    client.test("At the first maneuver", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.cursor === 0, "Expected cursor 0");
+        client.assert(response.body.maneuverId === client.global.get("simFirstId"), "Wrong maneuver");
+        client.assert(response.body.fuelRemainingKg <= 700, "Expected at most 700 kg left");
+    });
+%}
+
+### Editing is refused while the mission is running (409)
+POST {{host}}/api/phases/{{simPhaseId}}/maneuvers
+Content-Type: application/json
+
+{
+  "name": "Too late"
+}
+
+> {%
+    client.test("Reset before editing", function () {
+        client.assert(response.status === 409, "Expected 409 but got " + response.status);
+        client.assert(response.body.message === "Reset the mission before editing", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Step again: second maneuver
+POST {{host}}/api/missions/{{simMissionId}}/simulation/step
+
+> {%
+    client.test("At the second maneuver", function () {
+        client.assert(response.body.cursor === 1, "Expected cursor 1");
+        client.assert(response.body.fuelRemainingKg <= 400, "Expected at most 400 kg left");
+        client.assert(response.body.path.length === 2, "Expected the route of the move");
+    });
+    client.global.set("simFuelAtSecond", response.body.fuelRemainingKg);
+%}
+
+### Back: one maneuver back (the fuel of the second maneuver is given back)
+POST {{host}}/api/missions/{{simMissionId}}/simulation/back
+
+> {%
+    client.test("Back at the first maneuver", function () {
+        client.assert(response.body.mode === "PAUSED", "Expected PAUSED");
+        client.assert(response.body.cursor === 0, "Expected cursor 0");
+        client.assert(response.body.fuelRemainingKg > client.global.get("simFuelAtSecond"), "Expected fuel to be given back");
+    });
+%}
+
+### Go to a maneuver by its id
+POST {{host}}/api/missions/{{simMissionId}}/simulation/goto
+Content-Type: application/json
+
+{
+  "maneuverId": {{simSecondId}}
+}
+
+> {%
+    client.test("At the second maneuver", function () {
+        client.assert(response.body.cursor === 1, "Expected cursor 1");
+        client.assert(response.body.maneuverId === client.global.get("simSecondId"), "Wrong maneuver");
+    });
+%}
+
+### Go to a maneuver that is not in the plan (404)
+POST {{host}}/api/missions/{{simMissionId}}/simulation/goto
+Content-Type: application/json
+
+{
+  "maneuverId": 999999
+}
+
+> {%
+    client.test("Not found", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+    });
+%}
+
+### Inject a manual incident at the current maneuver (it costs 50 kg of fuel)
+POST {{host}}/api/missions/{{simMissionId}}/simulation/incidents
+Content-Type: application/json
+
+{
+  "severity": "WARNING",
+  "message": "Small fuel leak",
+  "fuelLossKg": 50
+}
+
+> {%
+    client.test("Incident applied", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.incidents.some(i => i.message === "Small fuel leak"), "Incident not listed");
+        client.assert(response.body.fuelRemainingKg <= 350, "Expected the fuel to drop");
+    });
+%}
+
+### Incidents need a severity and a message (400)
+POST {{host}}/api/missions/{{simMissionId}}/simulation/incidents
+Content-Type: application/json
+
+{
+  "message": " "
+}
+
+> {%
+    client.test("Bad incident", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message.includes("severity must not be null"), "Missing severity message");
+    });
+%}
+
+### Go back to the first maneuver, then play (one maneuver every 1.5 seconds)
+POST {{host}}/api/missions/{{simMissionId}}/simulation/goto
+Content-Type: application/json
+
+{
+  "maneuverId": {{simFirstId}}
+}
+
+### Play
+POST {{host}}/api/missions/{{simMissionId}}/simulation/play
+
+> {%
+    client.test("Playing", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.mode === "PLAYING", "Expected PLAYING but got " + response.body.mode);
+    });
+%}
+
+### Pause (a step or back would also pause it; Play resumes from the same place)
+POST {{host}}/api/missions/{{simMissionId}}/simulation/pause
+
+> {%
+    client.test("Paused", function () {
+        client.assert(response.body.mode === "PAUSED", "Expected PAUSED but got " + response.body.mode);
+    });
+%}
+
+### Stop the simulation: the run is dropped and the phases are planned again
+POST {{host}}/api/missions/{{simMissionId}}/simulation/stop
+
+> {%
+    client.test("Stopped", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### Idle again, and the mission can be edited again
+GET {{host}}/api/missions/{{simMissionId}}/simulation
+
+> {%
+    client.test("Idle again", function () {
+        client.assert(response.body.mode === "IDLE", "Expected IDLE");
+        client.assert(response.body.cursor === -1, "Expected cursor -1");
+    });
+%}
+
+### Clean up: delete the mission
+DELETE {{host}}/api/missions/{{simMissionId}}
+
+> {%
+    client.test("Deleted", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}

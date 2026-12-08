@@ -304,12 +304,12 @@ class SimulationIncidentTest {
         SimulationRun run = runWith(Map.of(1, engineFailure(11)));
 
         assertThatThrownBy(() -> run.inject(IncidentSeverity.INFO, "Too early", Effect.NONE))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(SimulationStateException.class);
 
         run.goTo(1);
 
         assertThatThrownBy(() -> run.inject(IncidentSeverity.INFO, "Too late", Effect.NONE))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(SimulationStateException.class);
     }
 
     @Test

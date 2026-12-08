@@ -1,5 +1,6 @@
 package com.example.spacemission.simulation;
 
+import com.example.spacemission.command.NodeNotFoundException;
 import com.example.spacemission.model.PhaseStatus;
 import com.example.spacemission.simulation.SimulationEvent.BudgetExceeded;
 import com.example.spacemission.simulation.SimulationEvent.ManeuverCompleted;
@@ -363,14 +364,37 @@ class SimulationRunTest {
     }
 
     @Test
+    void goingToAManeuverByIdLandsOnItsStepLikeGoingToTheIndex() {
+        SimulationState state = run.goToManeuver(20);
+
+        assertThat(state.cursor()).isEqualTo(2);
+        assertThat(state.maneuverId()).isEqualTo(20);
+        assertThat(state.phaseId()).isEqualTo(2);
+        assertThat(types()).contains(EventType.MISSION_STARTED, EventType.NAVIGATED);
+    }
+
+    @Test
+    void aManeuverThatIsNotInThePlanIsNotFoundAndNothingMoves() {
+        stepTo(1);
+        int eventsBefore = events.size();
+
+        assertThatThrownBy(() -> run.goToManeuver(999))
+                .isInstanceOf(NodeNotFoundException.class)
+                .hasMessage("Maneuver not found: 999");
+
+        assertThat(run.state().cursor()).isEqualTo(1);
+        assertThat(events).hasSize(eventsBefore);
+    }
+
+    @Test
     void aMissionWithoutManeuversCannotBeRun() {
         SimulationRun empty = new SimulationRun(plan(), hub);
 
         assertThat(empty.state().mode()).isEqualTo(RunMode.IDLE);
         assertThat(empty.state().phaseStatus()).isEmpty();
-        assertThatThrownBy(empty::step).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(empty::step).isInstanceOf(SimulationStateException.class)
                 .hasMessage("The mission has no maneuvers to simulate");
-        assertThatThrownBy(empty::back).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> empty.goTo(0)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(empty::back).isInstanceOf(SimulationStateException.class);
+        assertThatThrownBy(() -> empty.goTo(0)).isInstanceOf(SimulationStateException.class);
     }
 }

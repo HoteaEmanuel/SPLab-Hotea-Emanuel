@@ -3,10 +3,12 @@ package com.example.spacemission.exception;
 import com.example.spacemission.command.NodeNotFoundException;
 import com.example.spacemission.service.HistoryEmptyException;
 import com.example.spacemission.service.MissionBusyException;
+import com.example.spacemission.simulation.SimulationStateException;
 import com.example.spacemission.state.IllegalPhaseTransitionException;
 import com.example.spacemission.validation.ValidationException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -30,7 +32,7 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler({IllegalPhaseTransitionException.class, MissionBusyException.class,
-            HistoryEmptyException.class})
+            HistoryEmptyException.class, SimulationStateException.class})
     public ResponseEntity<ErrorBody> conflict(RuntimeException e) {
         return respond(HttpStatus.CONFLICT, e.getMessage(), null);
     }
@@ -71,6 +73,7 @@ public class ApiExceptionHandler {
 
     private ResponseEntity<ErrorBody> respond(HttpStatus status, String message, String rule) {
         return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(new ErrorBody(status.value(), status.getReasonPhrase(), message, rule));
     }
 }
