@@ -34,3 +34,6 @@ build/
 
 ### Mockups ###
 mockups/
+
+### Local database ###
+data/
