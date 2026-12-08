@@ -1,4 +1,4 @@
-package com.example.spacemission.api;
+package com.example.spacemission.dto;
 
 import com.example.spacemission.model.Mission;
 

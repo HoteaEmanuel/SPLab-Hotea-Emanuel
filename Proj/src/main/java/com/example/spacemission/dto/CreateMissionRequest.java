@@ -1,4 +1,4 @@
-package com.example.spacemission.api;
+package com.example.spacemission.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
