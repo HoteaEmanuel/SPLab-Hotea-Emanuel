@@ -37,16 +37,48 @@ public class SimulationRun {
 
     public synchronized SimulationState step() {
         requireSteps();
+        return snapshot(advance());
+    }
+
+    public synchronized SimulationState play() {
+        requireSteps();
+        if (mode != RunMode.FINISHED) {
+            mode = RunMode.PLAYING;
+        }
+        return snapshot(cursor);
+    }
+
+    public synchronized SimulationState pause() {
+        requireSteps();
+        if (mode == RunMode.PLAYING) {
+            mode = RunMode.PAUSED;
+        }
+        return snapshot(cursor);
+    }
+
+    public synchronized SimulationState tick() {
+        requireSteps();
+        if (mode != RunMode.PLAYING) {
+            return snapshot(cursor);
+        }
+        int from = advance();
+        if (mode == RunMode.PAUSED) {
+            mode = RunMode.PLAYING;
+        }
+        return snapshot(from);
+    }
+
+    private int advance() {
         int from = cursor;
         if (mode == RunMode.FINISHED) {
-            return snapshot(from);
+            return from;
         }
         if (cursor + 1 < plan.size()) {
             moveForward();
         } else {
             finish();
         }
-        return snapshot(from);
+        return from;
     }
 
     public synchronized SimulationState back() {

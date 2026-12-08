@@ -274,6 +274,93 @@ class SimulationRunTest {
         assertThat(run.state().cursor()).isEqualTo(1);
         assertThat(events).isEmpty();
     }
+    @Test
+    void playMarksTheRunAsPlayingWithoutMovingIt() {
+        SimulationState state = run.play();
+
+        assertThat(state.mode()).isEqualTo(RunMode.PLAYING);
+        assertThat(state.cursor()).isEqualTo(-1);
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void aTickMovesOneStepAndStaysPlaying() {
+        run.play();
+
+        SimulationState first = run.tick();
+        SimulationState second = run.tick();
+
+        assertThat(first.cursor()).isZero();
+        assertThat(second.cursor()).isEqualTo(1);
+        assertThat(second.previousCursor()).isZero();
+        assertThat(second.mode()).isEqualTo(RunMode.PLAYING);
+        assertThat(types()).startsWith(EventType.MISSION_STARTED, EventType.PHASE_STARTED);
+    }
+
+    @Test
+    void aTickDoesNothingUnlessThePlaying() {
+        SimulationState idle = run.tick();
+        assertThat(idle.cursor()).isEqualTo(-1);
+
+        run.play();
+        run.tick();
+        run.pause();
+        events.clear();
+        SimulationState paused = run.tick();
+
+        assertThat(paused.cursor()).isZero();
+        assertThat(paused.mode()).isEqualTo(RunMode.PAUSED);
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void theLastTickFinishesTheRunAndStopsPlaying() {
+        run.play();
+        for (int i = 0; i < 5; i++) {
+            run.tick();
+        }
+        assertThat(run.state().mode()).isEqualTo(RunMode.PLAYING);
+
+        SimulationState state = run.tick();
+
+        assertThat(state.mode()).isEqualTo(RunMode.FINISHED);
+        assertThat(types()).endsWith(EventType.MISSION_COMPLETED);
+        assertThat(run.play().mode()).isEqualTo(RunMode.FINISHED);
+    }
+
+    @Test
+    void aManualMoveWhilePlayingPausesTheRun() {
+        run.play();
+        run.tick();
+
+        assertThat(run.step().mode()).isEqualTo(RunMode.PAUSED);
+        assertThat(run.tick().cursor()).isEqualTo(1);
+
+        run.play();
+        assertThat(run.back().mode()).isEqualTo(RunMode.PAUSED);
+
+        run.play();
+        assertThat(run.goTo(3).mode()).isEqualTo(RunMode.PAUSED);
+    }
+
+    @Test
+    void pauseOnlyAffectsAPlayingRun() {
+        assertThat(run.pause().mode()).isEqualTo(RunMode.IDLE);
+
+        run.play();
+        assertThat(run.pause().mode()).isEqualTo(RunMode.PAUSED);
+        assertThat(run.pause().mode()).isEqualTo(RunMode.PAUSED);
+    }
+
+    @Test
+    void aFinishedRunCanBePlayedAgainAfterGoingBack() {
+        run.goTo(4);
+        run.step();
+        run.goTo(3);
+
+        assertThat(run.play().mode()).isEqualTo(RunMode.PLAYING);
+        assertThat(run.tick().cursor()).isEqualTo(4);
+    }
 
     @Test
     void aMissionWithoutManeuversCannotBeRun() {
