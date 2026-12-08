@@ -1,4 +1,4 @@
-package com.example.spacemission.api;
+package com.example.spacemission.visitor;
 
 import com.example.spacemission.dto.TreeNode;
 import com.example.spacemission.factory.NodeFactory;
@@ -9,8 +9,6 @@ import com.example.spacemission.model.Mission;
 import com.example.spacemission.model.Phase;
 import com.example.spacemission.model.PhaseStatus;
 import com.example.spacemission.repository.MissionRepository;
-import com.example.spacemission.visitor.SummaryVisitor;
-import com.example.spacemission.visitor.Totals;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

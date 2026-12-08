@@ -1,4 +1,4 @@
-package com.example.spacemission.api;
+package com.example.spacemission.controller;
 
 import com.example.spacemission.model.Location;
 import com.jayway.jsonpath.JsonPath;

@@ -1,4 +1,4 @@
-package com.example.spacemission.api;
+package com.example.spacemission.visitor;
 
 import com.example.spacemission.dto.TreeNode;
 import com.example.spacemission.model.DeltaV;
@@ -10,8 +10,6 @@ import com.example.spacemission.model.Mission;
 import com.example.spacemission.model.MissionComponent;
 import com.example.spacemission.model.Note;
 import com.example.spacemission.model.Phase;
-import com.example.spacemission.visitor.MissionSummary;
-import com.example.spacemission.visitor.MissionVisitor;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

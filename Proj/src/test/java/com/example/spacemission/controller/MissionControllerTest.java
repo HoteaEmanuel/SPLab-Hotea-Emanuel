@@ -1,8 +1,10 @@
-package com.example.spacemission.api;
+package com.example.spacemission.controller;
 
 import com.example.spacemission.factory.NodeFactory;
 import com.example.spacemission.model.Location;
+import com.example.spacemission.model.Maneuver;
 import com.example.spacemission.model.Mission;
+import com.example.spacemission.model.Phase;
 import com.example.spacemission.repository.MissionRepository;
 import com.example.spacemission.repository.PhaseRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,11 +16,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -132,6 +137,100 @@ class MissionControllerTest {
     @Test
     void deletingAnUnknownMissionIsNotFound() throws Exception {
         mvc.perform(delete("/api/missions/{id}", 9999)).andExpect(status().isNotFound());
+    }
+
+    private Maneuver savedAscent;
+
+    private long missionWithAscent(double fuelCapacityKg) {
+        Mission unsaved = new Mission("Demo", fuelCapacityKg, 20000);
+        Phase launch = factory.addPhase(unsaved, "Launch", Location.EARTH, Location.LEO);
+        Maneuver ascent = factory.addManeuver(launch, "Ascent");
+        factory.addItem(ascent, "fuel", Map.of("kg", 1200));
+        factory.addItem(ascent, "delta_v", Map.of("mps", 9400));
+        Mission saved = missions.saveAndFlush(unsaved);
+        savedAscent = saved.getPhases().get(0).getManeuvers().get(0);
+        return saved.getId();
+    }
+
+    @Test
+    void theTreeHasEveryLevelWithTypesDataAndTotals() throws Exception {
+        long id = missionWithAscent(5000);
+
+        mvc.perform(get("/api/missions/{id}/tree", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("MISSION"))
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.totals.fuelKg").value(1200))
+                .andExpect(jsonPath("$.children[0].type").value("PHASE"))
+                .andExpect(jsonPath("$.children[0].data.from").value("EARTH"))
+                .andExpect(jsonPath("$.children[0].data.to").value("LEO"))
+                .andExpect(jsonPath("$.children[0].data.status").value("PLANNED"))
+                .andExpect(jsonPath("$.children[0].children[0].type").value("MANEUVER"))
+                .andExpect(jsonPath("$.children[0].children[0].children[0].type").value("FUEL"))
+                .andExpect(jsonPath("$.children[0].children[0].children[0].data.kg").value(1200))
+                .andExpect(jsonPath("$.children[0].children[0].children[1].type").value("DELTA_V"));
+    }
+
+    @Test
+    void theDepthParameterCutsTheTreeButKeepsTheChildCounts() throws Exception {
+        long id = missionWithAscent(5000);
+
+        mvc.perform(get("/api/missions/{id}/tree", id).param("depth", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.children.length()").value(1))
+                .andExpect(jsonPath("$.children[0].children.length()").value(0))
+                .andExpect(jsonPath("$.children[0].childCount").value(1));
+    }
+
+    @Test
+    void aNegativeDepthIsABadRequest() throws Exception {
+        long id = missionWithAscent(5000);
+
+        mvc.perform(get("/api/missions/{id}/tree", id).param("depth", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("depth must not be negative"));
+    }
+
+    @Test
+    void theSummaryOfAFeasibleMissionHasNoExceededPoints() throws Exception {
+        long id = missionWithAscent(5000);
+
+        mvc.perform(get("/api/missions/{id}/summary", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.fuelKg").value(1200))
+                .andExpect(jsonPath("$.totals.deltaVMps").value(9400))
+                .andExpect(jsonPath("$.feasible").value(true))
+                .andExpect(jsonPath("$.fuelExceededAtManeuverId").value((Object) null))
+                .andExpect(jsonPath("$.deltaVExceededAtManeuverId").value((Object) null));
+    }
+
+    @Test
+    void theSummaryNamesTheManeuverWhereTheFuelBudgetIsFirstPassed() throws Exception {
+        long id = missionWithAscent(1000);
+
+        mvc.perform(get("/api/missions/{id}/summary", id))
+                .andExpect(jsonPath("$.feasible").value(false))
+                .andExpect(jsonPath("$.fuelExceededAtManeuverId").value(savedAscent.getId()))
+                .andExpect(jsonPath("$.deltaVExceededAtManeuverId").value((Object) null));
+    }
+
+    @Test
+    void theViewIsTheIndentedTextOfTheTree() throws Exception {
+        long id = missionWithAscent(5000);
+
+        mvc.perform(get("/api/missions/{id}/view", id))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("text/plain")))
+                .andExpect(content().string(containsString("Mission: Demo")))
+                .andExpect(content().string(containsString("Phase: Launch")))
+                .andExpect(content().string(containsString("Maneuver: Ascent")));
+    }
+
+    @Test
+    void treeSummaryAndViewOfAnUnknownMissionAreNotFound() throws Exception {
+        mvc.perform(get("/api/missions/{id}/tree", 9999)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/missions/{id}/summary", 9999)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/missions/{id}/view", 9999)).andExpect(status().isNotFound());
     }
 
     private static long idOf(MvcResult result) throws Exception {
