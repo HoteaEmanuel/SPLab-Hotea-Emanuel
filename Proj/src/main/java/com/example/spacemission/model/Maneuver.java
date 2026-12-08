@@ -54,6 +54,10 @@ public class Maneuver implements MissionComponent {
         return name;
     }
 
+    public void rename(String name) {
+        this.name = name;
+    }
+
     public Phase getPhase() {
         return phase;
     }

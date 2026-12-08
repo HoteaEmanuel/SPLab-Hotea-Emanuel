@@ -29,6 +29,20 @@ public class Fuel extends ManeuverItem {
         visitor.visit(this);
     }
 
+    @Override
+    public Fuel copy() {
+        return new Fuel(kg);
+    }
+
+    @Override
+    public void copyValuesFrom(ManeuverItem other) {
+        if (!(other instanceof Fuel fuel)) {
+            throw new IllegalArgumentException(
+                    "Cannot change a Fuel into a " + other.getClass().getSimpleName());
+        }
+        this.kg = fuel.kg;
+    }
+
     public double getKg() {
         return kg;
     }

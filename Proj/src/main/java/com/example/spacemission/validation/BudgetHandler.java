@@ -13,12 +13,16 @@ public class BudgetHandler extends ValidationHandler {
         request.newItem().ifPresent(item -> {
             Mission mission = request.mission();
             if (item instanceof Fuel fuel) {
-                double after = totalsOf(mission).fuelKg() + fuel.getKg();
+                double replaced = request.replacedItem()
+                        .filter(Fuel.class::isInstance).map(old -> ((Fuel) old).getKg()).orElse(0.0);
+                double after = totalsOf(mission).fuelKg() - replaced + fuel.getKg();
                 if (after > mission.getFuelCapacityKg()) {
                     fail("Fuel budget exceeded: " + after + " kg of " + mission.getFuelCapacityKg() + " kg");
                 }
             } else if (item instanceof DeltaV deltaV) {
-                double after = totalsOf(mission).deltaVMps() + deltaV.getMps();
+                double replaced = request.replacedItem()
+                        .filter(DeltaV.class::isInstance).map(old -> ((DeltaV) old).getMps()).orElse(0.0);
+                double after = totalsOf(mission).deltaVMps() - replaced + deltaV.getMps();
                 if (after > mission.getDeltaVBudgetMps()) {
                     fail("Delta-v budget exceeded: " + after + " m/s of " + mission.getDeltaVBudgetMps() + " m/s");
                 }

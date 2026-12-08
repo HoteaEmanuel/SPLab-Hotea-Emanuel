@@ -36,6 +36,21 @@ public class Diagram extends ManeuverItem {
         visitor.visit(this);
     }
 
+    @Override
+    public Diagram copy() {
+        return new Diagram(kind, caption);
+    }
+
+    @Override
+    public void copyValuesFrom(ManeuverItem other) {
+        if (!(other instanceof Diagram diagram)) {
+            throw new IllegalArgumentException(
+                    "Cannot change a Diagram into a " + other.getClass().getSimpleName());
+        }
+        this.kind = diagram.kind;
+        this.caption = diagram.caption;
+    }
+
     public DiagramKind getKind() {
         return kind;
     }

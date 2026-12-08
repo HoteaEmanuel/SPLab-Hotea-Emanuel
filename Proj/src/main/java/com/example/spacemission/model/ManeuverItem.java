@@ -36,6 +36,10 @@ public abstract class ManeuverItem implements MissionComponent {
         return List.of();
     }
 
+    public abstract ManeuverItem copy();
+
+    public abstract void copyValuesFrom(ManeuverItem other);
+
     public Maneuver getManeuver() {
         return maneuver;
     }
