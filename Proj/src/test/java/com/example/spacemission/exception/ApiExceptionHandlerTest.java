@@ -2,17 +2,22 @@ package com.example.spacemission.exception;
 
 import com.example.spacemission.command.NodeNotFoundException;
 import com.example.spacemission.model.PhaseStatus;
+import com.example.spacemission.service.HistoryEmptyException;
 import com.example.spacemission.service.MissionBusyException;
+import com.example.spacemission.simulation.SimulationStateException;
 import com.example.spacemission.state.IllegalPhaseTransitionException;
 import com.example.spacemission.validation.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -39,6 +44,21 @@ class ApiExceptionHandlerTest {
         @GetMapping("/busy")
         void busy() {
             throw new MissionBusyException();
+        }
+
+        @GetMapping("/nothing")
+        void nothing() {
+            throw new HistoryEmptyException("undo");
+        }
+
+        @GetMapping("/simulation")
+        void simulation() {
+            throw new SimulationStateException("The mission has no maneuvers to simulate");
+        }
+
+        @GetMapping("/bug")
+        void bug() {
+            throw new IllegalStateException("something went wrong inside");
         }
 
         @GetMapping("/bad")
@@ -90,6 +110,37 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Reset the mission before editing"))
                 .andExpect(jsonPath("$.rule").doesNotExist());
+    }
+
+    @Test
+    void anErrorIsStillJsonWhenTheClientAsksForAnEventStream() throws Exception {
+        mvc.perform(get("/busy").accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Reset the mission before editing"));
+    }
+
+    @Test
+    void anEmptyHistoryBecomesConflict() throws Exception {
+        mvc.perform(get("/nothing"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Nothing to undo"));
+    }
+
+    @Test
+    void aSimulationThatCannotDoThatBecomesConflict() throws Exception {
+        mvc.perform(get("/simulation"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("The mission has no maneuvers to simulate"))
+                .andExpect(jsonPath("$.rule").doesNotExist());
+    }
+
+    @Test
+    void aPlainIllegalStateExceptionIsNotHiddenAsAConflict() {
+        assertThatThrownBy(() -> mvc.perform(get("/bug")))
+                .hasCauseInstanceOf(IllegalStateException.class)
+                .hasRootCauseMessage("something went wrong inside");
     }
 
     @Test
