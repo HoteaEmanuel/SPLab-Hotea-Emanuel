@@ -63,6 +63,12 @@ public class Mission implements MissionComponent {
         return deltaVBudgetMps;
     }
 
+    public void update(String name, double fuelCapacityKg, double deltaVBudgetMps) {
+        this.name = name;
+        this.fuelCapacityKg = fuelCapacityKg;
+        this.deltaVBudgetMps = deltaVBudgetMps;
+    }
+
     @Override
     public void accept(MissionVisitor visitor) {
         visitor.visit(this);

@@ -1,6 +1,6 @@
 package com.example.spacemission.controller;
 
-import com.example.spacemission.dto.CreateMissionRequest;
+import com.example.spacemission.dto.MissionRequest;
 import com.example.spacemission.dto.MissionResponse;
 import com.example.spacemission.dto.SummaryResponse;
 import com.example.spacemission.dto.TreeNode;
@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,7 +38,7 @@ public class MissionController {
     }
 
     @PostMapping
-    public ResponseEntity<MissionResponse> create(@Valid @RequestBody CreateMissionRequest request) {
+    public ResponseEntity<MissionResponse> create(@Valid @RequestBody MissionRequest request) {
         MissionResponse created = service.create(request);
         return ResponseEntity.created(URI.create("/api/missions/" + created.id())).body(created);
     }
@@ -45,6 +46,12 @@ public class MissionController {
     @GetMapping("/{id}")
     public MissionResponse get(@PathVariable long id) {
         return service.get(id);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Void> update(@PathVariable long id, @Valid @RequestBody MissionRequest request) {
+        service.update(id, request);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/tree")

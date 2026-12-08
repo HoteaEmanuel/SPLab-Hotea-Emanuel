@@ -2,6 +2,7 @@ package com.example.spacemission.exception;
 
 import com.example.spacemission.command.NodeNotFoundException;
 import com.example.spacemission.model.PhaseStatus;
+import com.example.spacemission.service.MissionBusyException;
 import com.example.spacemission.state.IllegalPhaseTransitionException;
 import com.example.spacemission.validation.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,11 @@ class ApiExceptionHandlerTest {
         @GetMapping("/locked")
         void locked() {
             throw new IllegalPhaseTransitionException(PhaseStatus.ACTIVE, "edit");
+        }
+
+        @GetMapping("/busy")
+        void busy() {
+            throw new MissionBusyException();
         }
 
         @GetMapping("/bad")
@@ -74,6 +80,15 @@ class ApiExceptionHandlerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Cannot edit a phase that is ACTIVE"))
+                .andExpect(jsonPath("$.rule").doesNotExist());
+    }
+
+    @Test
+    void aMissionThatIsUnderWayBecomesConflict() throws Exception {
+        mvc.perform(get("/busy"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Reset the mission before editing"))
                 .andExpect(jsonPath("$.rule").doesNotExist());
     }
 
