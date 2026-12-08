@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SimulationIncidentTest {
 
@@ -228,6 +229,87 @@ class SimulationIncidentTest {
 
         assertThat(state.mode()).isEqualTo(RunMode.PAUSED);
         assertThat(events).noneMatch(MissionAborted.class::isInstance);
+    }
+
+    @Test
+    void anInjectedIncidentHitsTheCurrentStepAndCountsLikeAnyOther() {
+        SimulationRun run = runWith(Map.of());
+        run.goTo(1);
+        events.clear();
+
+        SimulationState state = run.inject(IncidentSeverity.WARNING, "Solar flare", new Effect(50, 0));
+
+        Incident expected = new Incident("manual-1", IncidentSeverity.WARNING, "Solar flare", 11L, new Effect(50, 0));
+        assertThat(events).containsExactly(expected);
+        assertThat(state.incidents()).containsExactly(expected);
+        assertThat(state.fuelRemainingKg()).isEqualTo(350);
+        assertThat(state.mode()).isEqualTo(RunMode.PAUSED);
+    }
+
+    @Test
+    void anInjectedPenaltyCanPushABudgetOver() {
+        SimulationRun run = runWith(Map.of());
+        run.goTo(2);
+        events.clear();
+
+        SimulationState state = run.inject(IncidentSeverity.WARNING, "Fuel leak", new Effect(150, 0));
+
+        assertThat(events).contains(new BudgetExceeded(20, Resource.FUEL));
+        assertThat(state.exceeded()).containsExactly(Resource.FUEL);
+    }
+
+    @Test
+    void anInjectedCriticalIncidentAbortsTheMissionRightAway() {
+        SimulationRun run = runWith(Map.of());
+        run.goTo(1);
+        events.clear();
+
+        SimulationState state = run.inject(IncidentSeverity.CRITICAL, "Engine explosion", Effect.NONE);
+
+        assertThat(events).containsExactly(
+                new Incident("manual-1", IncidentSeverity.CRITICAL, "Engine explosion", 11L, Effect.NONE),
+                new MissionAborted(99, "Engine explosion"));
+        assertThat(state.mode()).isEqualTo(RunMode.ABORTED);
+        assertThat(run.step().cursor()).isEqualTo(1);
+        assertThat(run.back().mode()).isEqualTo(RunMode.PAUSED);
+    }
+
+    @Test
+    void anInjectedIncidentStaysInTheLogWhenRevisitingItsStep() {
+        SimulationRun run = runWith(Map.of());
+        run.goTo(1);
+        run.inject(IncidentSeverity.INFO, "Telemetry glitch", Effect.NONE);
+        run.goTo(0);
+        events.clear();
+
+        SimulationState state = run.goTo(1);
+
+        assertThat(state.incidents()).extracting(Incident::id).containsExactly("manual-1");
+        assertThat(events).noneMatch(Incident.class::isInstance);
+    }
+
+    @Test
+    void injectingDoesNotInterruptPlaying() {
+        SimulationRun run = runWith(Map.of());
+        run.play();
+        run.tick();
+
+        SimulationState state = run.inject(IncidentSeverity.INFO, "Telemetry glitch", Effect.NONE);
+
+        assertThat(state.mode()).isEqualTo(RunMode.PLAYING);
+    }
+
+    @Test
+    void anIncidentCannotBeInjectedBeforeTheStartOrAfterTheEnd() {
+        SimulationRun run = runWith(Map.of(1, engineFailure(11)));
+
+        assertThatThrownBy(() -> run.inject(IncidentSeverity.INFO, "Too early", Effect.NONE))
+                .isInstanceOf(IllegalStateException.class);
+
+        run.goTo(1);
+
+        assertThatThrownBy(() -> run.inject(IncidentSeverity.INFO, "Too late", Effect.NONE))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

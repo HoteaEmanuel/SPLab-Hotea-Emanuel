@@ -125,6 +125,33 @@ public class SimulationRun {
         return snapshot(from);
     }
 
+    public synchronized SimulationState inject(IncidentSeverity severity, String message, Effect effect) {
+        requireSteps();
+        if (cursor < 0 || ended()) {
+            throw new IllegalStateException("Incidents can only be injected while the mission is under way");
+        }
+        List<Resource> before = exceededAt(cursor);
+        Incident incident = new Incident("manual-" + (incidentLog.size() + 1), severity, message,
+                plan.step(cursor).maneuverId(), effect);
+        incidentLog.add(new LoggedIncident(cursor, incident));
+        hub.publish(incident);
+        publishNewlyExceeded(before, cursor);
+        if (severity == IncidentSeverity.CRITICAL) {
+            mode = RunMode.ABORTED;
+            hub.publish(new MissionAborted(plan.missionId(), message));
+        }
+        return snapshot(cursor);
+    }
+
+    private void publishNewlyExceeded(List<Resource> before, int index) {
+        long maneuverId = plan.step(index).maneuverId();
+        for (Resource resource : exceededAt(index)) {
+            if (!before.contains(resource)) {
+                hub.publish(new BudgetExceeded(maneuverId, resource));
+            }
+        }
+    }
+
     private boolean ended() {
         return mode == RunMode.FINISHED || mode == RunMode.ABORTED;
     }
@@ -165,12 +192,7 @@ public class SimulationRun {
                 hub.publish(incident);
             });
         }
-        List<Resource> before = from < 0 ? List.of() : exceededAt(from);
-        for (Resource resource : exceededAt(to)) {
-            if (!before.contains(resource)) {
-                hub.publish(new BudgetExceeded(next.maneuverId(), resource));
-            }
-        }
+        publishNewlyExceeded(from < 0 ? List.of() : exceededAt(from), to);
 
         cursor = to;
         furthest = Math.max(furthest, to);
