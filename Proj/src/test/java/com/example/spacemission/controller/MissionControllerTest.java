@@ -30,7 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:missionapitest",
-        "spring.jpa.hibernate.ddl-auto=create-drop"})
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "demo.seed=false"})
 @AutoConfigureMockMvc
 class MissionControllerTest {
 
@@ -183,12 +184,41 @@ class MissionControllerTest {
     }
 
     @Test
-    void aNegativeDepthIsABadRequest() throws Exception {
+    void aDepthBelowOneIsABadRequest() throws Exception {
         long id = missionWithAscent(5000);
 
         mvc.perform(get("/api/missions/{id}/tree", id).param("depth", "-1"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("depth must not be negative"));
+                .andExpect(jsonPath("$.message").value("depth must be greater than 0"));
+        mvc.perform(get("/api/missions/{id}/tree", id).param("depth", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("depth must be greater than 0"));
+    }
+
+    @Test
+    void aBadDepthIsRejectedBeforeTheMissionIsLookedUp() throws Exception {
+        mvc.perform(get("/api/missions/{id}/tree", 9999).param("depth", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("depth must be greater than 0"));
+    }
+
+    @Test
+    void aDepthThatIsNotAWholeNumberIsABadRequestWithAClearMessage() throws Exception {
+        long id = missionWithAscent(5000);
+
+        mvc.perform(get("/api/missions/{id}/tree", id).param("depth", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("depth must be a whole number"));
+        mvc.perform(get("/api/missions/{id}/tree", id).param("depth", "1.5"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("depth must be a whole number"));
+    }
+
+    @Test
+    void aMissionIdThatIsNotANumberIsABadRequest() throws Exception {
+        mvc.perform(get("/api/missions/{id}", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("id must be a whole number"));
     }
 
     @Test

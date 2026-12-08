@@ -24,8 +24,8 @@ public class JsonTreeVisitor implements MissionVisitor {
     private int level;
 
     public JsonTreeVisitor(MissionSummary summary, int maxDepth) {
-        if (maxDepth < 0) {
-            throw new IllegalArgumentException("depth must not be negative");
+        if (maxDepth < 1) {
+            throw new IllegalArgumentException("depth must be greater than 0");
         }
         this.summary = summary;
         this.maxDepth = maxDepth;

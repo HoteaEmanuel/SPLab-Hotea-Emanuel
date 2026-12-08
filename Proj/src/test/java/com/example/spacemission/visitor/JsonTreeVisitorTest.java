@@ -131,15 +131,6 @@ class JsonTreeVisitorTest {
     }
 
     @Test
-    void depthZeroIsJustTheMission() {
-        TreeNode root = tree(0);
-
-        assertThat(root.children()).isEmpty();
-        assertThat(root.childCount()).isEqualTo(2);
-        assertThat(root.totals()).isEqualTo(new Totals(2000, 9400, 0.25));
-    }
-
-    @Test
     void aDeeperDepthThanTheTreeJustGivesTheWholeTree() {
         assertThat(tree(99)).isEqualTo(tree(3));
     }
@@ -159,8 +150,14 @@ class JsonTreeVisitorTest {
     }
 
     @Test
-    void aNegativeDepthIsRejected() {
-        assertThatThrownBy(() -> new JsonTreeVisitor(new SummaryVisitor().getSummary(), -1))
-                .isInstanceOf(IllegalArgumentException.class);
+    void aDepthBelowOneIsRejected() {
+        MissionSummary summary = new SummaryVisitor().getSummary();
+
+        assertThatThrownBy(() -> new JsonTreeVisitor(summary, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("depth must be greater than 0");
+        assertThatThrownBy(() -> new JsonTreeVisitor(summary, -1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("depth must be greater than 0");
     }
 }

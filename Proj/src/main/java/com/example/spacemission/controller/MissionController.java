@@ -6,6 +6,7 @@ import com.example.spacemission.dto.SummaryResponse;
 import com.example.spacemission.dto.TreeNode;
 import com.example.spacemission.service.MissionService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -47,7 +48,9 @@ public class MissionController {
     }
 
     @GetMapping("/{id}/tree")
-    public TreeNode tree(@PathVariable long id, @RequestParam(defaultValue = "3") int depth) {
+    public TreeNode tree(@PathVariable long id,
+                         @RequestParam(defaultValue = "3")
+                         @Positive(message = "depth must be greater than 0") int depth) {
         return service.tree(id, depth);
     }
 

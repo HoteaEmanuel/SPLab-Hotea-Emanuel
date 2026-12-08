@@ -28,7 +28,8 @@ class FilePersistenceTest {
                 .web(WebApplicationType.NONE)
                 .run("--spring.datasource.url=jdbc:h2:file:" + dataDir.resolve("missiondb"),
                         "--spring.jpa.hibernate.ddl-auto=update",
-                        "--spring.h2.console.enabled=false");
+                        "--spring.h2.console.enabled=false",
+                        "--demo.seed=false");
     }
 
     @Test

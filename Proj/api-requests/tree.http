@@ -1,0 +1,233 @@
+# Mission details: the tree, and its plain text view.
+#
+# Every node has the same shape: type, id, name, data (the fields of that type),
+# totals (fuel, delta-v and duration of everything below it), childCount and
+# children. The frontend only switches on "type".
+#
+# ?depth=n says how deep to go and must be a whole number greater than 0:
+# 1 = the mission and its phases, 2 = + maneuvers, 3 = + items (the default, the
+# whole tree). A node that was cut off has an empty "children" list but its
+# "childCount" still says how many exist.
+#
+# On a fresh database the demo missions have these ids:
+#   1 Lunar Landing, 2 Mars Transfer, 3 Venus Flyby, 4 Sandbox (empty)
+
+@host = http://localhost:8080
+@lunarId = 1
+@marsId = 2
+@venusId = 3
+@sandboxId = 4
+
+### Lunar Landing, the whole tree (depth defaults to 3)
+GET {{host}}/api/missions/{{lunarId}}/tree
+
+> {%
+    client.test("A mission with its three phases", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.type === "MISSION", "Expected MISSION");
+        client.assert(response.body.name === "Lunar Landing", "Wrong name");
+        const phases = response.body.children.map(phase => phase.name).join(",");
+        client.assert(phases === "Launch,Trans-Lunar Transfer,Landing", "Wrong phases: " + phases);
+    });
+    client.test("The totals cover the whole subtree", function () {
+        client.assert(response.body.totals.fuelKg === 14250, "Wrong fuel total: " + response.body.totals.fuelKg);
+        client.assert(response.body.totals.deltaVMps === 15200, "Wrong delta-v total: " + response.body.totals.deltaVMps);
+    });
+    client.test("A maneuver holds its items", function () {
+        const ascent = response.body.children[0].children[0];
+        client.assert(ascent.type === "MANEUVER" && ascent.name === "Ascent", "Expected the Ascent maneuver");
+        const items = ascent.children.map(item => item.type).join(",");
+        client.assert(items === "FUEL,DELTA_V,DURATION,DIAGRAM,NOTE", "Wrong items: " + items);
+    });
+%}
+
+### depth=1: the phases, with their route (from / to) and how many maneuvers each has
+GET {{host}}/api/missions/{{lunarId}}/tree?depth=1
+
+> {%
+    client.test("Phases only", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.totals.fuelKg === 14250, "The totals still cover everything below the cut");
+        const routes = response.body.children.map(phase => phase.data.from + ">" + phase.data.to).join(",");
+        client.assert(routes === "EARTH>LEO,LEO>LLO,LLO>MOON", "Wrong routes: " + routes);
+        client.assert(response.body.children.every(phase => phase.data.status === "PLANNED"), "Expected PLANNED phases");
+        client.assert(response.body.children.every(phase => phase.children.length === 0), "Expected no maneuvers");
+        const counts = response.body.children.map(phase => phase.childCount).join(",");
+        client.assert(counts === "2,3,2", "Wrong maneuver counts: " + counts);
+    });
+%}
+
+### depth=2: phases and maneuvers (items are cut off, childCount still counts them)
+GET {{host}}/api/missions/{{lunarId}}/tree?depth=2
+
+> {%
+    client.test("Maneuvers without items", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        const launch = response.body.children[0];
+        client.assert(launch.children.length === 2, "Expected 2 maneuvers in the launch phase");
+        const ascent = launch.children[0];
+        client.assert(ascent.children.length === 0, "Expected no items");
+        client.assert(ascent.childCount === 5, "Expected 5 items to exist, got " + ascent.childCount);
+    });
+%}
+
+### depth=3, spelled out: the same as the default
+GET {{host}}/api/missions/{{lunarId}}/tree?depth=3
+
+> {%
+    client.test("Items are included", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.children[0].children[0].children.length === 5, "Expected 5 items");
+    });
+%}
+
+### Mars Transfer: the burn that passes the fuel budget carries a note that says so
+GET {{host}}/api/missions/{{marsId}}/tree
+
+> {%
+    function find(node, matches) {
+        if (matches(node)) { return node; }
+        for (const child of node.children) {
+            const hit = find(child, matches);
+            if (hit) { return hit; }
+        }
+        return null;
+    }
+
+    client.test("The tree has the over-budget burn with its note", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.totals.fuelKg === 20750, "Wrong fuel total");
+        const insertion = find(response.body, node => node.type === "MANEUVER" && node.name === "Mars orbit insertion");
+        client.assert(insertion !== null, "Mars orbit insertion not found");
+        const note = insertion.children.find(item => item.type === "NOTE");
+        client.assert(note.data.text.includes("Over the fuel budget"), "Wrong note: " + note.data.text);
+    });
+%}
+
+### Venus Flyby: a FLYBY diagram and very long durations
+GET {{host}}/api/missions/{{venusId}}/tree
+
+> {%
+    function find(node, matches) {
+        if (matches(node)) { return node; }
+        for (const child of node.children) {
+            const hit = find(child, matches);
+            if (hit) { return hit; }
+        }
+        return null;
+    }
+
+    client.test("Has the flyby diagram", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        const diagram = find(response.body, node => node.type === "DIAGRAM" && node.data.kind === "FLYBY");
+        client.assert(diagram !== null, "FLYBY diagram not found");
+        client.assert(diagram.data.caption.length > 0, "Expected a caption");
+    });
+    client.test("The cruise lasts months, not hours", function () {
+        const cruise = find(response.body, node => node.type === "MANEUVER" && node.name === "Cruise");
+        client.assert(cruise.totals.durationHours === 3600, "Wrong cruise duration: " + cruise.totals.durationHours);
+    });
+%}
+
+### Sandbox: an empty mission has no phases and zero totals
+GET {{host}}/api/missions/{{sandboxId}}/tree
+
+> {%
+    client.test("Nothing below the mission", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.children.length === 0 && response.body.childCount === 0, "Expected no phases");
+        client.assert(response.body.totals.fuelKg === 0 && response.body.totals.deltaVMps === 0, "Expected zero totals");
+    });
+%}
+
+### Text view of Lunar Landing (indented plain text, handy for reading in a terminal)
+GET {{host}}/api/missions/{{lunarId}}/view
+
+> {%
+    client.test("Plain text with the whole tree", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.contentType.mimeType === "text/plain", "Expected text/plain");
+        client.assert(response.body.includes("Mission: Lunar Landing"), "Missing the mission line");
+        client.assert(response.body.includes("Phase: Launch"), "Missing the first phase");
+        client.assert(response.body.includes("Maneuver: Descent burn"), "Missing the last burn");
+    });
+%}
+
+### Text view of Mars Transfer
+GET {{host}}/api/missions/{{marsId}}/view
+
+> {%
+    client.test("Plain text", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.includes("Mission: Mars Transfer"), "Missing the mission line");
+    });
+%}
+
+### Error: unknown mission (404)
+GET {{host}}/api/missions/999999/tree
+
+> {%
+    client.test("Not found with a message", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+        client.assert(response.body.message === "Mission not found: 999999", "Wrong message");
+    });
+%}
+
+### Error: unknown mission, text view (404)
+GET {{host}}/api/missions/999999/view
+
+> {%
+    client.test("Not found", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+    });
+%}
+
+### Error: depth must be greater than 0, here it is negative (400)
+GET {{host}}/api/missions/{{lunarId}}/tree?depth=-1
+
+> {%
+    client.test("Bad request with a message", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message === "depth must be greater than 0", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Error: depth must be greater than 0, here it is zero (400)
+GET {{host}}/api/missions/{{lunarId}}/tree?depth=0
+
+> {%
+    client.test("Bad request with a message", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message === "depth must be greater than 0", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Error: depth that is not a number (400)
+GET {{host}}/api/missions/{{lunarId}}/tree?depth=abc
+
+> {%
+    client.test("Bad request with a clear message", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message === "depth must be a whole number", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Error: depth that is not a whole number (400)
+GET {{host}}/api/missions/{{lunarId}}/tree?depth=1.5
+
+> {%
+    client.test("Bad request with a clear message", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message === "depth must be a whole number", "Wrong message: " + response.body.message);
+    });
+%}
+
+### Error: depth is checked before the mission is looked up (400, not 404)
+GET {{host}}/api/missions/999999/tree?depth=0
+
+> {%
+    client.test("Invalid input wins over a missing mission", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message === "depth must be greater than 0", "Wrong message: " + response.body.message);
+    });
+%}

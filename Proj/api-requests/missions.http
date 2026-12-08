@@ -1,0 +1,121 @@
+# Missions API: list, get, create, delete and their error cases.
+# The tree has its own file (tree.http) and so has the summary (summary.http).
+#
+# Start the application, then run the requests from top to bottom (or use
+# "Run all requests in file"). No environment has to be selected: the variables
+# below are defined in this file.
+#
+# On a fresh database the demo missions have these ids:
+#   1 Lunar Landing  (feasible)
+#   2 Mars Transfer  (over the fuel budget on purpose)
+#   3 Venus Flyby    (feasible, almost no delta-v margin)
+#   4 Sandbox        (empty, for trying things from scratch)
+
+@host = http://localhost:8080
+@lunarId = 1
+
+### List all missions (no tree, only the phase count)
+GET {{host}}/api/missions
+
+> {%
+    client.test("Returns a list", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(Array.isArray(response.body), "Expected an array");
+    });
+%}
+
+### Get one mission
+GET {{host}}/api/missions/{{lunarId}}
+
+> {%
+    client.test("Returns the mission", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(typeof response.body.id === "number", "Expected an id");
+        client.assert(typeof response.body.name === "string", "Expected a name");
+    });
+%}
+
+### Create a mission
+POST {{host}}/api/missions
+Content-Type: application/json
+
+{
+  "name": "Test Mission",
+  "fuelCapacityKg": 8000,
+  "deltaVBudgetMps": 15000
+}
+
+> {%
+    client.test("Created", function () {
+        client.assert(response.status === 201, "Expected 201 but got " + response.status);
+        client.assert(response.headers.valueOf("Location") === "/api/missions/" + response.body.id, "Wrong Location header");
+    });
+    client.global.set("createdId", response.body.id);
+%}
+
+### Get the mission just created
+GET {{host}}/api/missions/{{createdId}}
+
+> {%
+    client.test("Has no phases yet", function () {
+        client.assert(response.status === 200, "Expected 200 but got " + response.status);
+        client.assert(response.body.phaseCount === 0, "Expected no phases");
+    });
+%}
+
+### Delete the mission just created
+DELETE {{host}}/api/missions/{{createdId}}
+
+> {%
+    client.test("Deleted", function () {
+        client.assert(response.status === 204, "Expected 204 but got " + response.status);
+    });
+%}
+
+### Get it again: it is gone (404)
+GET {{host}}/api/missions/{{createdId}}
+
+> {%
+    client.test("Not found", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+    });
+%}
+
+### Error: invalid fields are rejected with every problem listed (400)
+POST {{host}}/api/missions
+Content-Type: application/json
+
+{
+  "name": "  ",
+  "fuelCapacityKg": 0,
+  "deltaVBudgetMps": -5
+}
+
+> {%
+    client.test("Bad request lists every problem", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message.includes("name must not be blank"), "Missing name message");
+        client.assert(response.body.message.includes("fuelCapacityKg must be greater than 0"), "Missing fuel message");
+        client.assert(response.body.message.includes("deltaVBudgetMps must be greater than 0"), "Missing delta-v message");
+    });
+%}
+
+### Error: unknown mission (404)
+GET {{host}}/api/missions/999999
+
+> {%
+    client.test("Not found with a message", function () {
+        client.assert(response.status === 404, "Expected 404 but got " + response.status);
+        client.assert(response.body.message === "Mission not found: 999999", "Wrong message");
+    });
+%}
+
+### Error: the id is not a number (400)
+GET {{host}}/api/missions/abc
+
+> {%
+    client.test("Bad request with a clear message", function () {
+        client.assert(response.status === 400, "Expected 400 but got " + response.status);
+        client.assert(response.body.message === "id must be a whole number", "Wrong message: " + response.body.message);
+    });
+%}
