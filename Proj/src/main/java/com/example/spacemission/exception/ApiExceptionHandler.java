@@ -5,8 +5,11 @@ import com.example.spacemission.state.IllegalPhaseTransitionException;
 import com.example.spacemission.validation.ValidationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -24,6 +27,15 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IllegalPhaseTransitionException.class)
     public ResponseEntity<ErrorBody> conflict(IllegalPhaseTransitionException e) {
         return respond(HttpStatus.CONFLICT, e.getMessage(), null);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorBody> invalidFields(MethodArgumentNotValidException e) {
+        String message = e.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getDefaultMessage())
+                .sorted()
+                .collect(Collectors.joining("; "));
+        return respond(HttpStatus.BAD_REQUEST, message, null);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
