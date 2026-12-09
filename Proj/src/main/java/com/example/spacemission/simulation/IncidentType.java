@@ -30,6 +30,22 @@ public enum IncidentType {
         return weight;
     }
 
+    public IncidentSeverity severity() {
+        return severity;
+    }
+
+    public String message() {
+        return message;
+    }
+
+    public double fuelLossKg() {
+        return fuelLossKg;
+    }
+
+    public double deltaVLossMps() {
+        return deltaVLossMps;
+    }
+
     public Incident toIncident(String id, long maneuverId) {
         return new Incident(id, severity, message, maneuverId, new Effect(fuelLossKg, deltaVLossMps));
     }

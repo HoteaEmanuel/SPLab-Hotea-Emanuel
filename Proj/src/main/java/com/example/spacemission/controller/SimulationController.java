@@ -1,6 +1,8 @@
 package com.example.spacemission.controller;
 
 import com.example.spacemission.dto.GotoRequest;
+import com.example.spacemission.dto.IncidentRateRequest;
+import com.example.spacemission.dto.IncidentRateResponse;
 import com.example.spacemission.dto.IncidentRequest;
 import com.example.spacemission.service.SimulationService;
 import com.example.spacemission.simulation.SimulationState;
@@ -10,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -64,6 +67,17 @@ public class SimulationController {
     @PostMapping("/incidents")
     public SimulationState inject(@PathVariable long missionId, @Valid @RequestBody IncidentRequest request) {
         return service.inject(missionId, request);
+    }
+
+    @GetMapping("/incident-rate")
+    public IncidentRateResponse incidentRate(@PathVariable long missionId) {
+        return new IncidentRateResponse(service.incidentRate(missionId));
+    }
+
+    @PutMapping("/incident-rate")
+    public IncidentRateResponse setIncidentRate(@PathVariable long missionId,
+                                                @Valid @RequestBody IncidentRateRequest request) {
+        return new IncidentRateResponse(service.setIncidentRate(missionId, request.rate()));
     }
 
     @PostMapping("/stop")

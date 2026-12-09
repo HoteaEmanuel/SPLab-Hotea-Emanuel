@@ -53,12 +53,13 @@ class DemoDataLoaderTest {
     }
 
     @Test
-    void fourMissionsAreCreatedInOrder() {
+    void sevenMissionsAreCreatedInOrder() {
         seed();
 
         assertThat(missions.findAll(Sort.by("id")))
                 .extracting(Mission::getName)
-                .containsExactly("Lunar Landing", "Mars Transfer", "Venus Flyby", "Sandbox");
+                .containsExactly("Lunar Landing", "Mars Transfer", "Venus Flyby", "Sandbox",
+                        "Crewed Lunar Sortie", "Mars Sample Return", "Lunar Gateway Resupply");
     }
 
     @Test
@@ -81,6 +82,34 @@ class DemoDataLoaderTest {
     }
 
     @Test
+    void theLargeMissionsHaveManyPhasesAndManeuvers() {
+        seed();
+
+        assertThat(mission("Crewed Lunar Sortie").getPhases()).hasSize(6);
+        assertThat(mission("Mars Sample Return").getPhases()).hasSize(6);
+        assertThat(mission("Lunar Gateway Resupply").getPhases()).hasSize(4);
+    }
+
+    @Test
+    void theCrewedLunarSortieAndTheGatewayResupplyFitTheirBudgets() {
+        seed();
+
+        assertThat(summaryOf(mission("Crewed Lunar Sortie")).isFeasible()).isTrue();
+        assertThat(summaryOf(mission("Lunar Gateway Resupply")).isFeasible()).isTrue();
+    }
+
+    @Test
+    void theMarsSampleReturnRunsOutOfFuelOnTheWayHome() {
+        seed();
+
+        MissionSummary summary = summaryOf(mission("Mars Sample Return"));
+
+        assertThat(summary.isFeasible()).isFalse();
+        assertThat(summary.exceededAt(Resource.FUEL).map(Maneuver::getName)).contains("Trans-Earth injection");
+        assertThat(summary.exceededAt(Resource.DELTA_V)).isEmpty();
+    }
+
+    @Test
     void theSandboxIsEmpty() {
         seed();
 
@@ -94,6 +123,9 @@ class DemoDataLoaderTest {
         assertThat(SimulationPlan.of(mission("Lunar Landing")).size()).isEqualTo(7);
         assertThat(SimulationPlan.of(mission("Mars Transfer")).size()).isEqualTo(6);
         assertThat(SimulationPlan.of(mission("Venus Flyby")).size()).isEqualTo(6);
+        assertThat(SimulationPlan.of(mission("Crewed Lunar Sortie")).size()).isEqualTo(27);
+        assertThat(SimulationPlan.of(mission("Mars Sample Return")).size()).isEqualTo(25);
+        assertThat(SimulationPlan.of(mission("Lunar Gateway Resupply")).size()).isEqualTo(17);
         assertThat(SimulationPlan.of(mission("Sandbox")).size()).isZero();
     }
 
@@ -102,7 +134,7 @@ class DemoDataLoaderTest {
         seed();
         seed();
 
-        assertThat(missions.count()).isEqualTo(4);
+        assertThat(missions.count()).isEqualTo(7);
     }
 
     @Test

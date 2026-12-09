@@ -1,0 +1,39 @@
+/* Slow sideways drift for cloud layers, so a planet looks alive without a spinning texture. */
+@keyframes art-drift {
+  from {
+    transform: translateX(-16px);
+  }
+  to {
+    transform: translateX(16px);
+  }
+}
+
+.art-drift {
+  animation: art-drift 48s ease-in-out infinite alternate;
+}
+
+/* Thruster flicker for the spacecraft. */
+@keyframes art-flame {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scaleX(0.82);
+    opacity: 0.75;
+  }
+}
+
+.art-flame {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: art-flame 0.18s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-drift,
+  .art-flame {
+    animation: none;
+  }
+}
