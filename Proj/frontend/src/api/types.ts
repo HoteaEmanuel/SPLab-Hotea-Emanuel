@@ -68,6 +68,17 @@ export interface Incident {
   effect: Effect
 }
 
+export type IncidentRate = 'OFF' | 'RARE' | 'NORMAL' | 'FREQUENT'
+
+// One entry of the server's incident catalog, offered as a one-click preset.
+export interface IncidentType {
+  code: string
+  severity: Severity
+  message: string
+  fuelLossKg: number
+  deltaVLossMps: number
+}
+
 export interface SimulationState {
   mode: RunMode
   cursor: number

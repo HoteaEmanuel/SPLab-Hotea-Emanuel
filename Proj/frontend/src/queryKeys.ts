@@ -7,5 +7,7 @@ export const keys = {
   summary: (id: number) => ['missions', id, 'summary'] as const,
   history: (id: number) => ['missions', id, 'history'] as const,
   simulation: (id: number) => ['missions', id, 'simulation'] as const,
+  incidentRate: (id: number) => ['missions', id, 'incident-rate'] as const,
+  incidentTypes: ['incident-types'] as const,
   locations: ['locations'] as const,
 }

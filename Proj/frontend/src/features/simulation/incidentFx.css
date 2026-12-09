@@ -1,0 +1,142 @@
+/* Short effects played on the craft when the run arrives on a maneuver an incident hit. */
+
+.fx-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fx-ring 1.1s ease-out 2;
+}
+
+@keyframes fx-ring {
+  from {
+    transform: scale(0.3);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+
+/* Sparks and debris fly out to --x / --y; the trail drifts behind the craft (it is drawn pointing right). */
+.fx-fly {
+  animation: fx-fly 0.9s ease-out both;
+}
+
+@keyframes fx-fly {
+  from {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--x), var(--y)) scale(0.4);
+    opacity: 0;
+  }
+}
+
+.fx-trail {
+  animation: fx-trail 1.2s linear infinite;
+}
+
+@keyframes fx-trail {
+  from {
+    transform: translate(-12px, var(--y));
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(-58px, calc(var(--y) * 3));
+    opacity: 0;
+  }
+}
+
+.fx-flash {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fx-flash 0.9s ease-out both;
+}
+
+@keyframes fx-flash {
+  from {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+/* The craft itself: a glitch, a wobble that ends slightly off the line, a wreck. */
+.fx-flicker {
+  animation: fx-flicker 0.3s steps(2) 4;
+}
+
+@keyframes fx-flicker {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.fx-wobble {
+  animation: fx-wobble 1.6s ease-in-out both;
+}
+
+@keyframes fx-wobble {
+  20% {
+    transform: translateY(-4px) rotate(-7deg);
+  }
+  45% {
+    transform: translateY(5px) rotate(6deg);
+  }
+  70% {
+    transform: translateY(3px) rotate(-3deg);
+  }
+  to {
+    transform: translateY(5px) rotate(0);
+  }
+}
+
+.fx-wreck {
+  opacity: 0.4;
+  filter: grayscale(1);
+  animation: fx-tumble 4s ease-out both;
+}
+
+@keyframes fx-tumble {
+  to {
+    transform: rotate(40deg);
+  }
+}
+
+/* Red edges pulsing over the map when the mission is lost. */
+.fx-vignette {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 0.5rem;
+  box-shadow: inset 0 0 70px 14px rgb(255 93 82 / 0.7);
+  animation: fx-vignette 1.4s ease-out 2 both;
+}
+
+@keyframes fx-vignette {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-ring,
+  .fx-fly,
+  .fx-trail,
+  .fx-flash,
+  .fx-vignette {
+    display: none;
+  }
+  .fx-flicker,
+  .fx-wobble,
+  .fx-wreck {
+    animation: none;
+  }
+}

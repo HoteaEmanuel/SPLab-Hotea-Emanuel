@@ -242,3 +242,38 @@ body::after {
 .tsqd-open-btn-container:hover {
   opacity: 1;
 }
+
+/* Alarm panels: they slide in when they appear; a critical one also glows until it is dealt with. */
+@keyframes alarm-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes alarm-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 93, 82, 0);
+  }
+  50% {
+    box-shadow: 0 0 22px 2px rgba(255, 93, 82, 0.35);
+  }
+}
+.alarm {
+  animation: alarm-in 0.35s ease-out;
+}
+.alarm-critical {
+  animation:
+    alarm-in 0.35s ease-out,
+    alarm-glow 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .alarm,
+  .alarm-critical {
+    animation: none;
+  }
+}

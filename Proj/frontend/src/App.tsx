@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { ErrorBanner } from '@/components/ErrorBanner'
 import { MissionListPage } from '@/features/missions/MissionListPage'
 import { MissionPage } from '@/features/plan/MissionPage'
+import { ArtGallery } from '@/features/simulation/art/ArtGallery'
 
 export default function App() {
   return (
@@ -10,6 +11,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<MissionListPage />} />
         <Route path="/missions/:id" element={<MissionPage />} />
+        {import.meta.env.DEV && <Route path="/gallery" element={<ArtGallery />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
