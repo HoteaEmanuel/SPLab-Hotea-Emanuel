@@ -12,7 +12,14 @@ export function MissionListPage() {
 
   return (
     <>
-      <AppHeader crumbs={<b className="font-semibold text-ink">Missions</b>} />
+      <AppHeader
+        crumbs={<b className="font-semibold text-ink">Missions</b>}
+        actions={
+          <Link to="/help" className="text-sm font-medium text-signal hover:underline">
+            How it works
+          </Link>
+        }
+      />
       <main className="mx-auto grid max-w-5xl gap-6 px-5 py-8">
         <div className="grid gap-1.5">
           <h1 className="font-num text-4xl font-semibold">Missions</h1>
@@ -37,7 +44,7 @@ export function MissionListPage() {
 
         <section aria-label="Missions" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {missions?.map((mission) => (
-            <Card key={mission.id}>
+            <Card key={mission.id} className="mission-card">
               <CardHeader>
                 <CardTitle className="font-num text-2xl">
                   <Link to={`/missions/${mission.id}`} className="hover:underline">

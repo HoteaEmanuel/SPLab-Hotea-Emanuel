@@ -187,6 +187,51 @@ body::after {
     backdrop-filter: blur(14px);
   }
 
+  /* Mission card: lifts, lights its edge cyan and glows when hovered or focused. */
+  .mission-card {
+    position: relative;
+    transition:
+      transform 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+  .mission-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--signal), transparent);
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+  .mission-card:hover,
+  .mission-card:focus-within {
+    transform: translateY(-4px);
+    border-color: rgba(79, 209, 255, 0.6);
+    box-shadow:
+      inset 0 1px 0 rgba(160, 215, 255, 0.28),
+      0 0 0 1px rgba(79, 209, 255, 0.25),
+      0 0 28px -4px rgba(79, 209, 255, 0.45),
+      0 20px 44px -14px rgba(0, 0, 0, 0.8);
+  }
+  .mission-card:hover::before,
+  .mission-card:focus-within::before {
+    opacity: 1;
+  }
+  .mission-card:hover a {
+    color: var(--signal);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mission-card,
+    .mission-card::before {
+      transition: none;
+    }
+    .mission-card:hover,
+    .mission-card:focus-within {
+      transform: none;
+    }
+  }
+
   /* Instrument lamp: a small glowing dot in the colour of the current text. */
   .lamp::before {
     content: '';

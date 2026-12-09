@@ -20,6 +20,13 @@ class SpaControllerTest {
     }
 
     @Test
+    void theHelpPageIsServedByTheReactApp() throws Exception {
+        mvc.perform(get("/help"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/index.html"));
+    }
+
+    @Test
     void aNonNumericIdIsNotForwarded() throws Exception {
         mvc.perform(get("/missions/abc")).andExpect(status().isNotFound());
     }

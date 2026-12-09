@@ -6,9 +6,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class SpaController {
 
-    // The React app owns /missions/{id}; a refresh on that URL must still load the page.
-    @GetMapping("/missions/{id:\\d+}")
-    public String missionPage() {
+    // The React app owns /missions/{id} and /help; a refresh on those URLs must still load the page.
+    @GetMapping({"/missions/{id:\\d+}", "/help"})
+    public String clientRoute() {
         return "forward:/index.html";
     }
 }
