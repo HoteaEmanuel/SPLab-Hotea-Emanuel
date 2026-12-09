@@ -21,7 +21,7 @@ class SpaceMissionPlannerApplicationTests {
 
 	@Test
 	void theDemoMissionsAreSeededWhenTheApplicationStarts() {
-		assertThat(missions.count()).isEqualTo(4);
+		assertThat(missions.count()).isEqualTo(7);
 	}
 
 }
