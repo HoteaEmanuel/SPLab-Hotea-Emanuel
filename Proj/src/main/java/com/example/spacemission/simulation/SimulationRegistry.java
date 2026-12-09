@@ -28,6 +28,7 @@ public class SimulationRegistry {
     private final Random seeds = new Random();
     private final Map<Long, MissionEventHub> hubs = new ConcurrentHashMap<>();
     private final Map<Long, MissionSimulation> simulations = new ConcurrentHashMap<>();
+    private final Map<Long, IncidentRate> rates = new ConcurrentHashMap<>();
 
     public SimulationRegistry(MissionRepository missions,
                               PhaseStatusListener phaseStatusListener,
@@ -62,7 +63,25 @@ public class SimulationRegistry {
         return simulation != null && simulation.run().state().mode() != RunMode.IDLE;
     }
 
+    public IncidentRate incidentRate(long missionId) {
+        return rates.getOrDefault(missionId, IncidentRate.NORMAL);
+    }
+
+    // Only before a run starts: the random source is fixed when the run is created, so an idle run is dropped
+    // and the next one is built with the new rate.
+    public void setIncidentRate(long missionId, IncidentRate rate) {
+        if (isUnderWay(missionId)) {
+            throw new SimulationStateException("Reset the mission before changing the incident rate");
+        }
+        rates.put(missionId, rate);
+        MissionSimulation idle = simulations.remove(missionId);
+        if (idle != null) {
+            idle.player().pause();
+        }
+    }
+
     public void remove(long missionId) {
+        rates.remove(missionId);
         MissionSimulation simulation = simulations.remove(missionId);
         if (simulation != null) {
             simulation.player().pause();
@@ -107,7 +126,7 @@ public class SimulationRegistry {
     private MissionSimulation create(long missionId) {
         SimulationPlan plan = transaction.execute(status -> SimulationPlan.of(loadMission(missionId)));
         SimulationRun run = new SimulationRun(plan, hub(missionId),
-                new RandomIncidents(seeds.nextLong(), incidentProbability, maxIncidents));
+                new RandomIncidents(seeds.nextLong(), incidentRate(missionId).probability(incidentProbability), maxIncidents));
         return new MissionSimulation(run, new SimulationPlayer(run, scheduler, stepIntervalMillis));
     }
 }

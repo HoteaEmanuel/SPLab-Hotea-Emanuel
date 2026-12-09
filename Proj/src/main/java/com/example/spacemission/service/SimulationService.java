@@ -3,6 +3,7 @@ package com.example.spacemission.service;
 import com.example.spacemission.command.NodeNotFoundException;
 import com.example.spacemission.dto.IncidentRequest;
 import com.example.spacemission.repository.MissionRepository;
+import com.example.spacemission.simulation.IncidentRate;
 import com.example.spacemission.simulation.MissionSimulation;
 import com.example.spacemission.simulation.SimulationEvent.Effect;
 import com.example.spacemission.simulation.SimulationRegistry;
@@ -58,18 +59,33 @@ public class SimulationService {
         return run(missionId).inject(request.severity(), request.message(), effect);
     }
 
+    public IncidentRate incidentRate(long missionId) {
+        requireMission(missionId);
+        return registry.incidentRate(missionId);
+    }
+
+    public IncidentRate setIncidentRate(long missionId, IncidentRate rate) {
+        requireMission(missionId);
+        registry.setIncidentRate(missionId, rate);
+        return rate;
+    }
+
     public void stop(long missionId) {
         registry.stop(missionId);
     }
 
     public SseEmitter events(long missionId) {
-        if (!missions.existsById(missionId)) {
-            throw new NodeNotFoundException("Mission", missionId);
-        }
+        requireMission(missionId);
         if (!registry.isUnderWay(missionId)) {
             throw new SimulationStateException("The mission is not running");
         }
         return SseListener.open(registry.hub(missionId));
+    }
+
+    private void requireMission(long missionId) {
+        if (!missions.existsById(missionId)) {
+            throw new NodeNotFoundException("Mission", missionId);
+        }
     }
 
     private SimulationRun run(long missionId) {
