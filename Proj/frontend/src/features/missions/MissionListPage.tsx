@@ -25,7 +25,10 @@ export function MissionListPage() {
           <h1 className="font-num text-4xl font-semibold">Missions</h1>
           <p className="max-w-2xl text-ink-2">
             Plan a mission as phases, maneuvers and items, check that fuel and delta-v hold, then replay it step by
-            step.
+            step.{' '}
+            <Link to="/help" className="text-signal hover:underline">
+              New here? Read how it works.
+            </Link>
           </p>
         </div>
 
